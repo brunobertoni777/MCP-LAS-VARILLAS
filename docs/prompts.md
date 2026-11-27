@@ -555,3 +555,88 @@ T1-T9; T10 `[ ]`. No se marca nada no ejecutado.
 - `tests/test_autenticacion_endpoints.py` (nuevo, 26 tests)
 - `specs/03-endpoints-backend/tasks.md` (T9 `[x]`, checklist T9 `[x]`, header T1-T9)
 - `docs/prompts.md` (esta sesión)
+
+---
+
+## Sesión 12 — 2026-11-27
+
+### Prompt
+
+> T10 (cierre de la spec 03-endpoints-backend). Solo eso. Paso 1 (5 puntos) +
+> esperar confirmación; Paso 2: (a) test `app.routes` vs matriz; (b) pytest
+> completo + `npm --prefix frontend test`, cantidades y tiempo; (c)
+> `verificacion.md` C1-C15 con estado y evidencia `archivo:línea`;
+> `Cumple (lógica, con fake)`, `Sin verificar` Mongo real + pasos manuales, no
+> subir estado sin evidencia; (d) CLAUDE.md decisión no obvia; (e) T10 `[x]`
+> solo si todo ejecutado + actualizar docs + `git status` limpio. Ajustes:
+> "contrato 17.2" = sección 17.2 del PDF del taller (no en repo); única
+> divergencia `PATCH /api/admin/fragmentos/{fragmento_id}` consciente; test
+> `app.routes` con `admin_router` completo; `normalizar_tags()` A2 orden de
+> primera aparición → corregir regla 4 de CLAUDE.md, no el código; `git
+> status` + `.env` no aparece; commit + push. No tocar `server.py` ni
+> `/ws/chat`; sin dependencias nuevas; no imprimir secretos. Confirmado.
+
+### Trabajo realizado
+
+**T10 — Cierre (solo eso; no se toca `server.py`, `/ws/chat`, `routers/`,
+`models/`, `repositories/`, `services/`, `main.py`, no se marca nada no
+ejecutado):**
+
+1. **(a) `tests/test_autenticacion_endpoints.py`:** +1 test
+   `test_matriz_cubre_todas_las_rutas_admin`; app FastAPI mínima que monta
+   `admin_router` completo; recorre `app.routes` (`APIRoute`,
+   `path.startswith("/api/admin")`, `methods - {HEAD, OPTIONS}`); convierte el
+   template `{param}` a `[^/]+`; **falla si existe una ruta admin fuera de
+   `RUTAS_ADMIN`**. → `python -m pytest tests/test_autenticacion_endpoints.py -q`
+   **27 passed**.
+2. **(b) Medición:** `python -m pytest -q` → **275 passed**, **3.03 s**, 1
+   warning externo `anyio`; `python -m pytest --durations=10 -q` → **275
+   passed**, **2.98 s**, máx. ~0.50 s (setup), **ningún test > 2 s**, suite
+   **< 5 s**; `npm --prefix frontend test` → **7 tests, 7 pass, 0 fail**,
+   **84 ms**, sin cambios de frontend. (Tras ediciones de docs, `python -m
+   pytest -q` se re-ejecuta en verde; no hay conexiones reales ni secretos.)
+3. **(c) `specs/03-endpoints-backend/verificacion.md` (nuevo):** tabla **C1-C15**
+   con estado ∈ `Cumple`, `Cumple (lógica, con fake)`, `Equivalente`, `Parcial`,
+   `Falta`, `Sin verificar`, evidencia **`archivo:línea`**, comandos + resultados,
+   total + duración, limitaciones conocidas. Reglas aplicadas: `Cumple (lógica,
+   con fake)` cuando solo hay `FakeBookRepository`/dobles; **`Sin verificar`**
+   todo lo que dependa de **Mongo real** (publicar/despublicar/`DELETE` +
+   `meta.version`, `$inc`, índices, `ObjectId`, `modified_count`, colección
+   `meta`, no transacciones) con **pasos manuales**; no se sube estado sin
+   evidencia. **Contrato:** las rutas se compararon contra la **sección 17.2
+   del PDF del taller**, que **no está en el repo**; se indica. **Única
+   divergencia:** `PATCH /api/admin/fragmentos/{fragmento_id}` plano con
+   `fragmento_id` (no `id`), **decisión consciente** (spec 03 decisión 1 +
+   contrato 3). Nota **`normalizar_tags()` (A2)** = orden de primera
+   aparición; **lo correcto es corregir la regla 4 de CLAUDE.md, no el
+   código**. Limitaciones: sin transacciones multi-colección/rollback, sin
+   paginación/filtros, no se borran cargas en tránsito, sin Mongo real en la
+   suite rápida, carreras no resueltas, `server.py` no tocado.
+4. **(d) `CLAUDE.md`:** sección **"Decisiones no obvias (Parte 03)"**; contrato
+   17.2 (PDF, no en repo); rutas reales; **única divergencia PATCH
+   `/api/admin/fragmentos/{fragmento_id}` plano, `fragmento_id`, consciente**;
+   reglas `meta.version`; **nota `normalizar_tags()` A2 no ordena
+   alfabéticamente; corregir regla 4, no el código**; persistencia `_id`→`str`;
+   verificación. **No se reescribe la regla 4.**
+5. **(e) `specs/03-endpoints-backend/tasks.md`:** **T10 `[x]`**; todas las
+   subtareas T10 `[x]`; checklist **T10 `[x]`**; `Criterios C1-C15 cubiertos`,
+   `136 sin regresión`, `Suite < 5 s`, `ningún test > 2 s`, `sin secretos`,
+   `verificacion.md`, `docs/prompts.md`, `tasks.md` `[x]`; `docs/prompts.md`
+   (esta sesión). No se marca nada no ejecutado. `plan.md` no se toca.
+6. **`git status`:** sin archivos temporales; **`.env` no aparece** (no existe,
+   `.gitignore`); no hay secretos; **no se tocó `server.py` ni `/ws/chat`; no
+   se agregaron dependencias.** **Commit + push** al final.
+
+### Resultado
+
+`python -m pytest -q` → **275 passed**; `npm --prefix frontend test` → **7/7**;
+T10 `[x]`. Spec 03 (T1–T10) `[x]`; `verificacion.md` C1–C15 con
+`Sin verificar`/pasos manuales para Mongo real.
+
+**Artefactos creados/modificados:**
+
+- `tests/test_autenticacion_endpoints.py` (+1 test)
+- `specs/03-endpoints-backend/verificacion.md` (nuevo)
+- `CLAUDE.md` (decisiones no obvias Parte 03)
+- `specs/03-endpoints-backend/tasks.md` (T10 `[x]`, checklist, cierre)
+- `docs/prompts.md` (esta sesión)

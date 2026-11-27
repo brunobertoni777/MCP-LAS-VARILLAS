@@ -261,3 +261,78 @@ Las specs viven en `specs/<NN>-<nombre>/` y **nunca se borran** una vez aprobada
 - [ ] ¿Los 5 docs de `fundacion.json` se migran como el primer libro o se descartan?
 - [ ] ¿Hay límite máximo de partes por carga o de tamaño total de libro?
 - [ ] ¿Se necesita búsqueda vectorial o solo por tags/texto?
+
+---
+
+## Decisiones no obvias (Parte 03 — spec `03-endpoints-backend`)
+
+**Contrato de referencia:** sección **17.2 del PDF del taller**. Esa tabla no
+está en el repo; las rutas se compararon contra ella y contra
+`specs/03-endpoints-backend/spec.md` ("Contratos HTTP"; "Decisiones de
+contrato"). Evidencia en `specs/03-endpoints-backend/verificacion.md`.
+
+### Rutas reales
+
+- `GET /api/admin/libros`, `GET /api/admin/libros/{slug}` (admin, `X-Admin-Key`;
+  incluye borradores y `hash_texto`; `id` no `_id`).
+- `POST /api/admin/libros/{slug}/publicar`, `POST /api/admin/libros/{slug}/despublicar`
+  → `TransicionLibroOut`; `404` inexistente, `409` sin fragmentos / transición
+  inválida sin efectos; `meta.version` +1 solo en transición real.
+- `DELETE /api/admin/libros/{slug}` → `EliminarLibroOut`; borra libro + todos
+  sus fragmentos; `meta.version` +1 solo si estaba `publicado`; `404`.
+- `GET /api/libros`, `GET /api/libros/{slug}` (**público**, sin auth; solo
+  `publicado`; `LibroOut` sin `hash_texto`; `creado` desc + `slug` asc; `404`
+  genérico `"Libro no encontrado."`, no filtra borradores). Router público en
+  `routers/publico.py`, montado en `main.py`, comparte `get_repo`.
+- Parte 02 sin cambios: `POST /api/admin/libros`, `PUT
+  /api/admin/cargas/{carga_id}/partes/{n}`, `GET /api/admin/cargas/{carga_id}`,
+  `POST /api/admin/cargas/{carga_id}/finalizar`.
+
+### Única divergencia vs. contrato 17.2 / spec
+
+- **`PATCH /api/admin/fragmentos/{fragmento_id}` es un PATCH plano, no anidado
+  bajo `/api/admin/libros/{slug}/...`, y el parámetro se llama `fragmento_id`
+  (no `id`).** Decisión **consciente** (spec 03, "Decisiones propuestas a
+  confirmar" #1; contrato 3; verificación). El `id` del fragmento es único
+  global y ya contiene el slug. Todo lo demás sigue el contrato.
+
+### `meta.version` (ya para el futuro `server.py` MCP)
+
+- empieza en `0`, nunca decrece; `+1` por cada operación exitosa que afecte el
+  catálogo público: publicar, despublicar, PATCH real de fragmento en libro
+  publicado, DELETE de libro publicado. No-op, rechazos (`404`/`409`/`422`) y
+  operaciones sobre borradores no incrementan. `obtener_version()` /
+  `incrementar_version()`; Mongo `$inc` atómico en `meta` (`_id="corpus"`);
+  sin transacciones multi-colección. **No se toca `server.py`.**
+
+### `normalizar_tags()` (criterio A2) vs. regla 4
+
+- **`normalizar_tags()` (`services/tagger.py`) NO ordena alfabéticamente:**
+  minúsculas + sin diacríticos (NFD, filtrar `Mn`) + sin duplicados + **orden
+  de primera aparición**. Es el **criterio A2**.
+- La **regla 4** de este archivo (`CLAUDE.md`, "Normalización de tags", punto
+  4) dice "Ordenarse alfabéticamente": **es incorrecta / está en conflicto.**
+  **Lo correcto es corregir la regla 4 de `CLAUDE.md`, NO el código**; el
+  código y los tests están alineados con A2. (Cambiar `normalizar_tags()`
+  para ordenar rompería tests y A2.) Ver nota en
+  `specs/03-endpoints-backend/tasks.md` (T3) y `verificacion.md`.
+
+### Persistencia
+
+- `LibroOut.id` valida con alias `_id` pero **serializa `id`**
+  (`serialization_alias="id"`); `LibroAdminOut` agrega `hash_texto`.
+- `MongoBookRepository` normaliza `_id` (`ObjectId`) a `str` antes de validar
+  `LibroDB` (`_documento_a_libro`); `listar_libros_publicados()` delega en
+  `listar_libros("publicado")`; orden `creado` desc + `slug` asc;
+  `actualizar_fragmento()` normaliza tags/`tagueo`, `True` solo si cambió real.
+- `PATCH` `tagueo`: merge parcial `exclude_unset=True`; si se envían `tags`,
+  `tagueo.origen = "manual"`. `meta.version` no se incrementa en el repositorio.
+
+### Verificación
+
+- `specs/03-endpoints-backend/verificacion.md`: C1–C15, evidencia
+  `archivo:línea`, `Cumple (lógica, con fake)`, **`Sin verificar`** todo lo que
+  dependa de **Mongo real** (publicar/borrar + `meta.version`, índices) con
+  pasos manuales. Suite `python -m pytest -q` verde; `npm --prefix frontend
+  test` verde; sin secretos; sin dependencias nuevas; sin tocar `server.py` ni
+  `/ws/chat`.

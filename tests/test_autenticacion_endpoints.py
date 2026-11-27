@@ -13,9 +13,11 @@ App FastAPI mínima con `admin_router` / `publico_router` y
 confundir `401` con `422` por orden de dependencias.
 """
 import logging
+import re
 
 import pytest
 from fastapi import FastAPI
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from config import settings
@@ -97,6 +99,37 @@ def test_admin_401_antes_de_logica_de_negocio(cliente_admin):
     """Sin clave, un recurso inexistente igual responde 401 (no 404)."""
     resp = cliente_admin.get("/api/admin/libros/no-existe")
     assert resp.status_code == 401
+
+
+def _coincide_ruta(template: str, concreta: str) -> bool:
+    """¿La ruta concreta coincide con el template `{param}` de FastAPI?"""
+    patron = re.sub(r"\{[^/]+\}", r"[^/]+", template)
+    return re.fullmatch(patron, concreta) is not None
+
+
+def test_matriz_cubre_todas_las_rutas_admin():
+    """Toda ruta bajo `/api/admin/` de una app con `admin_router` completo está en la matriz.
+
+    Recorre `app.routes`; falla si existe una ruta admin (método + path) que
+    no tenga una entrada correspondiente en `RUTAS_ADMIN`.
+    """
+    app = FastAPI()
+    app.include_router(admin_router)
+
+    no_cubiertas = []
+    for ruta in app.routes:
+        if not isinstance(ruta, APIRoute):
+            continue
+        if not ruta.path.startswith("/api/admin"):
+            continue
+        for metodo in ruta.methods - {"HEAD", "OPTIONS"}:
+            if not any(
+                m == metodo and _coincide_ruta(ruta.path, concreta)
+                for m, concreta, _ in RUTAS_ADMIN
+            ):
+                no_cubiertas.append(f"{metodo} {ruta.path}")
+
+    assert not no_cubiertas, f"Rutas admin fuera de la matriz: {no_cubiertas}"
 
 
 # ── Rutas públicas: no exigen clave ──────────────────────────────────────────

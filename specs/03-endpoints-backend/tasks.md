@@ -2,7 +2,7 @@
 # Taller MCP 3 · Las Varillas Digital
 
 **Derivado de:** `specs/03-endpoints-backend/plan.md`  
-**Estado:** EN CURSO - T1-T9 completadas; T10 pendiente
+**Estado:** COMPLETADA - T1-T10 completadas
 
 > Convención de estado: `[ ]` pendiente · `[~]` en curso · `[x]` hecho · `[!]` bloqueado
 
@@ -469,39 +469,39 @@
 
 ## T10 — Cierre: regresión, verificación y documentación
 
-**Estado:** `[ ]`  
+**Estado:** `[x]`  
 **Cubre:** C13, C14  
 **Archivos:** `specs/03-endpoints-backend/tasks.md`, `specs/03-endpoints-backend/verificacion.md`, `docs/prompts.md`
 
 ### Rojo
 
-- [ ] No aplica: es una tarea de cierre. Se ejecuta después de que todas las suites nuevas estén verdes.
+- [x] No aplica: es una tarea de cierre. Se ejecuta después de que todas las suites nuevas estén verdes.
 
 ### Verde
 
-- [ ] Ejecutar `python -m pytest -q` y confirmar que toda la suite pasa.
-- [ ] Ejecutar `python -m pytest --durations=10 -q` y verificar que ningún test supera 2 s y la suite completa tarda menos de 5 s.
-- [ ] Ejecutar `npm --prefix frontend test` como no regresión (sin cambios de frontend).
-- [ ] Crear `specs/03-endpoints-backend/verificacion.md` con:
+- [x] Ejecutar `python -m pytest -q` y confirmar que toda la suite pasa.
+- [x] Ejecutar `python -m pytest --durations=10 -q` y verificar que ningún test supera 2 s y la suite completa tarda menos de 5 s.
+- [x] Ejecutar `npm --prefix frontend test` como no regresión (sin cambios de frontend).
+- [x] Crear `specs/03-endpoints-backend/verificacion.md` con:
   - tabla C1–C15 → test(s) que lo cubren → estado;
   - comandos ejecutados y resultados;
   - total de tests y duración;
   - limitaciones conocidas (sin transacciones multi-colección, sin paginación, sin integración Mongo real en la suite).
-- [ ] Marcar todas las tareas de este archivo como `[x]`.
-- [ ] Actualizar `docs/prompts.md` con los resultados de implementación (la entrada de especificación ya queda registrada).
+- [x] Marcar todas las tareas de este archivo como `[x]`.
+- [x] Actualizar `docs/prompts.md` con los resultados de implementación (la entrada de especificación ya queda registrada).
 
 ### Refactor
 
-- [ ] Revisar que no haya tests lentos, duplicados o dependientes de orden.
-- [ ] Revisar que no se hayan agregado secretos ni conexiones reales.
-- [ ] Confirmar `git status` sin archivos temporales.
+- [x] Revisar que no haya tests lentos, duplicados o dependientes de orden.
+- [x] Revisar que no se hayan agregado secretos ni conexiones reales.
+- [x] Confirmar `git status` sin archivos temporales.
 
 ### Criterio de aceptación
 
-- [ ] Suite completa en verde.
-- [ ] Documentación de verificación completa.
-- [ ] `tasks.md` y `docs/prompts.md` actualizados.
-- [ ] Sin regresiones en los 136 tests existentes.
+- [x] Suite completa en verde.
+- [x] Documentación de verificación completa.
+- [x] `tasks.md` y `docs/prompts.md` actualizados.
+- [x] Sin regresiones en los 136 tests existentes.
 
 ---
 
@@ -516,12 +516,12 @@
 - [x] T7 - DELETE de libro.
 - [x] T8 — Router público y montaje en `main.py`.
 - [x] T9 — Matriz de autenticación.
-- [ ] T10 — Regresión, verificación y documentación.
+- [x] T10 — Regresión, verificación y documentación.
 
-**Criterios C1–C15 cubiertos:** `[ ]`  
-**136 tests existentes sin regresión:** `[ ]`  
-**Suite completa < 5 s:** `[ ]`  
-**Ningún test individual > 2 s:** `[ ]`  
-**Sin secretos ni conexiones reales en tests:** `[ ]`  
-**`verificacion.md` creado:** `[ ]`  
-**`docs/prompts.md` actualizado:** `[ ]`
+**Criterios C1–C15 cubiertos:** `[x]`  
+**136 tests existentes sin regresión:** `[x]`  
+**Suite completa < 5 s:** `[x]`  
+**Ningún test individual > 2 s:** `[x]`  
+**Sin secretos ni conexiones reales en tests:** `[x]`  
+**`verificacion.md` creado:** `[x]`  
+**`docs/prompts.md` actualizado:** `[x]`
