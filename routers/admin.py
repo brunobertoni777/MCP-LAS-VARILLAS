@@ -11,16 +11,21 @@ Cubre los Criterios B2, B3, B4, B5, B7 y B8, y C1/C2 de la Parte 03:
 - POST /api/admin/cargas/{carga_id}/finalizar: ensamblado, hash SHA-256, fragmentación e ingesta.
 """
 import hashlib
-from typing import Any
+from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 
 from auth import validar_admin_key
 from models.fragmento import FragmentoDB, FragmentoIn
-from models.libro import LibroAdminOut, LibroIn
+from models.libro import LibroAdminOut, LibroDB, LibroIn
 from models.carga import IniciarCargaOut, ParteCargaIn, EstadoCargaOut, FinalizarCargaIn
-from models.respuestas import FragmentoEditadoOut, LibroDetalleAdminOut
+from models.respuestas import (
+    EliminarLibroOut,
+    FragmentoEditadoOut,
+    LibroDetalleAdminOut,
+    TransicionLibroOut,
+)
 from repositories.base import BookRepository
 from routers.deps import get_repo
 from routers.presentadores import fragmento_out, libro_admin_out
@@ -87,18 +92,24 @@ async def listar_libros_admin(
     return [libro_admin_out(libro) for libro in libros]
 
 
+async def _obtener_libro_o_404(slug: str, repo: BookRepository) -> LibroDB:
+    """Devuelve el libro o responde 404 si no existe."""
+    libro = await repo.obtener_libro(slug)
+    if libro is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Libro no encontrado.",
+        )
+    return libro
+
+
 @router.get("/libros/{slug}", response_model=LibroDetalleAdminOut)
 async def obtener_libro_admin(
     slug: str,
     repo: BookRepository = Depends(get_repo),
 ) -> LibroDetalleAdminOut:
     """Devuelve el libro y sus fragmentos ordenados por `orden`."""
-    libro = await repo.obtener_libro(slug)
-    if not libro:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Libro no encontrado.",
-        )
+    libro = await _obtener_libro_o_404(slug, repo)
 
     fragmentos = await repo.listar_fragmentos(slug)
     return LibroDetalleAdminOut(
@@ -151,6 +162,76 @@ async def actualizar_fragmento_admin(
         fragmento=fragmento_out(fragmento_actualizado),
         version=version,
     )
+
+
+async def _transicionar_libro(
+    slug: str,
+    repo: BookRepository,
+    *,
+    estado: Literal["borrador", "publicado"],
+) -> TransicionLibroOut:
+    """Cambia el estado del libro y suma +1 a `meta.version` (solo en transición real)."""
+    await repo.actualizar_libro(slug, {"estado": estado})
+    version = await repo.incrementar_version()
+    return TransicionLibroOut(ok=True, slug=slug, estado=estado, version=version)
+
+
+@router.post("/libros/{slug}/publicar", response_model=TransicionLibroOut)
+async def publicar_libro(
+    slug: str,
+    repo: BookRepository = Depends(get_repo),
+) -> TransicionLibroOut:
+    """Publica un libro en borrador con al menos un fragmento; `meta.version` +1."""
+    libro = await _obtener_libro_o_404(slug, repo)
+    if libro.estado == "publicado":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El libro ya está publicado.",
+        )
+
+    fragmentos = await repo.listar_fragmentos(slug)
+    if not fragmentos:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No se puede publicar un libro sin fragmentos.",
+        )
+
+    return await _transicionar_libro(slug, repo, estado="publicado")
+
+
+@router.post("/libros/{slug}/despublicar", response_model=TransicionLibroOut)
+async def despublicar_libro(
+    slug: str,
+    repo: BookRepository = Depends(get_repo),
+) -> TransicionLibroOut:
+    """Vuelve un libro publicado a borrador; `meta.version` +1."""
+    libro = await _obtener_libro_o_404(slug, repo)
+    if libro.estado == "borrador":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El libro ya está en borrador.",
+        )
+
+    return await _transicionar_libro(slug, repo, estado="borrador")
+
+
+@router.delete("/libros/{slug}", response_model=EliminarLibroOut)
+async def eliminar_libro_admin(
+    slug: str,
+    repo: BookRepository = Depends(get_repo),
+) -> EliminarLibroOut:
+    """Elimina un libro y todos sus fragmentos; `meta.version` +1 si estaba publicado."""
+    libro = await _obtener_libro_o_404(slug, repo)
+    estaba_publicado = libro.estado == "publicado"
+
+    await repo.eliminar_libro(slug)
+
+    if estaba_publicado:
+        version = await repo.incrementar_version()
+    else:
+        version = await repo.obtener_version()
+
+    return EliminarLibroOut(ok=True, slug=slug, version=version)
 
 
 @router.post("/libros", response_model=IniciarCargaOut, status_code=status.HTTP_201_CREATED)

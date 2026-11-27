@@ -1,7 +1,7 @@
 """
 tests/test_admin_libros.py
 ──────────────────────────
-T4 (Parte 03) — Lectura administrativa de libros.
+T4 (Parte 03) — Lectura administrativa de libros. T6/T7 — Publicar, despublicar y eliminar.
 
 Cubre:
   - GET /api/admin/libros
@@ -180,3 +180,181 @@ def test_detalle_admin_inexistente_devuelve_404(cliente_admin):
 
     assert resp.status_code == 404
     assert resp.json()["detail"] == "Libro no encontrado."
+
+# ── T6 POST /api/admin/libros/{slug}/publicar ────────────────────────────────
+
+def test_publicar_borrador_con_fragmentos_incrementa_version(cliente_admin):
+    """Publicar un borrador con fragmentos responde 200, estado publicado y versión +1."""
+    cliente, repo = cliente_admin
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-a", estado="borrador"),
+        (crear_fragmento_db(id="libro-a_01", libro_slug="libro-a"),),
+    )
+    repo.version = 3
+
+    resp = cliente.post("/api/admin/libros/libro-a/publicar", headers=AUTH)
+
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "ok": True,
+        "slug": "libro-a",
+        "estado": "publicado",
+        "version": 4,
+    }
+    assert repo.libros["libro-a"].estado == "publicado"
+    assert repo.version == 4
+
+
+def test_publicar_ya_publicado_devuelve_409_sin_incrementar(cliente_admin):
+    """Publicar un libro ya publicado responde 409 sin efectos ni versión +1."""
+    cliente, repo = cliente_admin
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-a", estado="publicado"),
+        (crear_fragmento_db(id="libro-a_01", libro_slug="libro-a"),),
+    )
+    repo.version = 7
+
+    resp = cliente.post("/api/admin/libros/libro-a/publicar", headers=AUTH)
+
+    assert resp.status_code == 409
+    assert repo.version == 7
+    assert repo.libros["libro-a"].estado == "publicado"
+
+
+def test_publicar_sin_fragmentos_devuelve_409_sin_incrementar(cliente_admin):
+    """Un libro sin fragmentos no se puede publicar; sigue en borrador y sin versión +1."""
+    cliente, repo = cliente_admin
+    sembrar_libro(repo, crear_libro_db(slug="libro-vacio", estado="borrador"))
+    repo.version = 2
+
+    resp = cliente.post("/api/admin/libros/libro-vacio/publicar", headers=AUTH)
+
+    assert resp.status_code == 409
+    assert repo.version == 2
+    assert repo.libros["libro-vacio"].estado == "borrador"
+
+
+def test_publicar_inexistente_devuelve_404(cliente_admin):
+    """Publicar un slug inexistente responde 404 sin incrementar versión."""
+    cliente, repo = cliente_admin
+    repo.version = 4
+
+    resp = cliente.post("/api/admin/libros/no-existe/publicar", headers=AUTH)
+
+    assert resp.status_code == 404
+    assert repo.version == 4
+
+
+# ── T6 POST /api/admin/libros/{slug}/despublicar ─────────────────────────────
+
+def test_despublicar_publicado_incrementa_version(cliente_admin):
+    """Despublicar un libro publicado responde 200, estado borrador y versión +1."""
+    cliente, repo = cliente_admin
+    sembrar_libro(repo, crear_libro_db(slug="libro-a", estado="publicado"))
+    repo.version = 5
+
+    resp = cliente.post("/api/admin/libros/libro-a/despublicar", headers=AUTH)
+
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "ok": True,
+        "slug": "libro-a",
+        "estado": "borrador",
+        "version": 6,
+    }
+    assert repo.libros["libro-a"].estado == "borrador"
+    assert repo.version == 6
+
+
+def test_despublicar_borrador_devuelve_409_sin_incrementar(cliente_admin):
+    """Despublicar un borrador responde 409 sin efectos ni versión +1."""
+    cliente, repo = cliente_admin
+    sembrar_libro(repo, crear_libro_db(slug="libro-a", estado="borrador"))
+    repo.version = 5
+
+    resp = cliente.post("/api/admin/libros/libro-a/despublicar", headers=AUTH)
+
+    assert resp.status_code == 409
+    assert repo.version == 5
+    assert repo.libros["libro-a"].estado == "borrador"
+
+
+def test_despublicar_inexistente_devuelve_404(cliente_admin):
+    """Despublicar un slug inexistente responde 404 sin incrementar versión."""
+    cliente, repo = cliente_admin
+    repo.version = 4
+
+    resp = cliente.post("/api/admin/libros/no-existe/despublicar", headers=AUTH)
+
+    assert resp.status_code == 404
+    assert repo.version == 4
+
+
+# ── T7 DELETE /api/admin/libros/{slug} ───────────────────────────────────────
+
+def test_eliminar_publicado_borra_libro_y_fragmentos_e_incrementa_version(cliente_admin):
+    """DELETE de publicado responde 200, borra libro y fragmentos, versión +1, detalle 404."""
+    cliente, repo = cliente_admin
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-a", estado="publicado"),
+        (
+            crear_fragmento_db(id="libro-a_01", libro_slug="libro-a", orden=1),
+            crear_fragmento_db(id="libro-a_02", libro_slug="libro-a", orden=2),
+        ),
+    )
+    repo.version = 2
+
+    resp = cliente.delete("/api/admin/libros/libro-a", headers=AUTH)
+
+    assert resp.status_code == 200
+    assert resp.json() == {"ok": True, "slug": "libro-a", "version": 3}
+    assert "libro-a" not in repo.libros
+    assert not any(f.libro_slug == "libro-a" for f in repo.fragmentos.values())
+    assert repo.version == 3
+    assert cliente.get("/api/admin/libros/libro-a", headers=AUTH).status_code == 404
+
+
+def test_eliminar_borrador_borra_sin_incrementar_version(cliente_admin):
+    """DELETE de borrador responde 200, borra libro y fragmentos, versión sin cambios."""
+    cliente, repo = cliente_admin
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-a", estado="borrador"),
+        (crear_fragmento_db(id="libro-a_01", libro_slug="libro-a"),),
+    )
+    repo.version = 9
+
+    resp = cliente.delete("/api/admin/libros/libro-a", headers=AUTH)
+
+    assert resp.status_code == 200
+    assert resp.json() == {"ok": True, "slug": "libro-a", "version": 9}
+    assert "libro-a" not in repo.libros
+    assert not any(f.libro_slug == "libro-a" for f in repo.fragmentos.values())
+    assert repo.version == 9
+
+
+def test_eliminar_inexistente_devuelve_404(cliente_admin):
+    """DELETE de un slug inexistente responde 404 sin incrementar versión."""
+    cliente, repo = cliente_admin
+    repo.version = 4
+
+    resp = cliente.delete("/api/admin/libros/no-existe", headers=AUTH)
+
+    assert resp.status_code == 404
+    assert repo.version == 4
+
+
+def test_eliminar_dos_veces_devuelve_404(cliente_admin):
+    """El segundo DELETE del mismo slug responde 404."""
+    cliente, repo = cliente_admin
+    sembrar_libro(repo, crear_libro_db(slug="libro-a", estado="borrador"))
+
+    primera = cliente.delete("/api/admin/libros/libro-a", headers=AUTH)
+    segunda = cliente.delete("/api/admin/libros/libro-a", headers=AUTH)
+
+    assert primera.status_code == 200
+    assert segunda.status_code == 404
+

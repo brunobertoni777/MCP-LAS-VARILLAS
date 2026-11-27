@@ -379,3 +379,131 @@ detalle).
 
 **Resultado:** T4 cerrada en verde. Próxima tarea pendiente: T5
 (`PATCH /api/admin/fragmentos/{fragmento_id}`, merge de `tagueo` y versionado).
+
+---
+
+## Sesión 9 — 2026-11-27
+
+### Prompt
+
+> Contexto: lee CLAUDE.md y specs/03-endpoints-backend/{spec,plan,tasks}.md.
+> Tarea de esta sesión: T5 (bookkeeping), T6 y T7. Solo eso.
+> TDD rojo-verde; sin tocar `server.py` ni `/ws/chat`; sin dependencias nuevas;
+> no imprimir secretos; `pytest` completo; actualizar `tasks.md` y
+> `docs/prompts.md` sin marcar nada no ejecutado.
+
+### Trabajo realizado
+
+1. **Alcance confirmado antes de tocar:** leídas CLAUDE.md y la spec/plan/tasks
+   de la Parte 03; verificado que `BookRepository` ya expone
+   `actualizar_libro`, `eliminar_libro`, `obtener_version`, `incrementar_version`,
+   `listar_fragmentos`, `obtener_libro`, y que `models/respuestas.py` ya tiene
+   `TransicionLibroOut` y `EliminarLibroOut`. Plan de 5 puntos aprobado.
+2. **T5 (solo bookkeeping):** sin modificar `tests/test_admin_fragmentos.py`
+   ni el `PATCH` existente. Ejecutado
+   `python -m pytest tests/test_admin_fragmentos.py -q` → **20 passed** y
+   `python -m pytest tests/test_admin_fragmentos.py tests/test_repositorio_fake.py -q`
+   → **45 passed**. T5 marcada `[x]`. No se re-ejecutó el rojo de T5 en esta
+   sesión; su checkbox `Ejecutar ... confirmar el rojo` queda sin marcar.
+3. **T6 — Publicar y despublicar (TDD):**
+   - **Rojo:** 7 tests nuevos en `tests/test_admin_libros.py`
+     (`POST /api/admin/libros/{slug}/publicar`, `POST .../despublicar`: `200`,
+     `404`, `409` sin fragmentos, `409` transición inválida, `meta.version` +1
+     solo en transición real, sin efectos en `409`). Corrida combinada con T7:
+     **9 failed** antes de implementar.
+   - **Verde:** `routers/admin.py` agrega `POST .../publicar`,
+     `POST .../despublicar`, respuesta `TransicionLibroOut`; valida estado y
+     fragmentos antes de actualizar; `meta.version` +1 solo en transición
+     exitosa; mensajes de error en español. `python -m pytest
+     tests/test_admin_libros.py -q` → **17 passed**.
+   - **Refactor:** helpers `_obtener_libro_o_404(slug, repo)` y
+     `_transicionar_libro(slug, repo, estado=...)`; `obtener_libro_admin`
+     reutiliza `_obtener_libro_o_404`. `python -m pytest
+     tests/test_admin_libros.py tests/test_repositorio_fake.py -q` →
+     **42 passed**.
+4. **T7 — DELETE de libro (TDD):**
+   - **Rojo:** 4 tests nuevos (`DELETE /api/admin/libros/{slug}`: `200`, libro
+     y fragmentos eliminados, versión +1 solo si estaba publicado, `404`
+     inexistente, segundo DELETE `404`, detalle admin posterior `404`).
+   - **Verde:** `routers/admin.py` agrega `DELETE /api/admin/libros/{slug}`,
+     respuesta `EliminarLibroOut`; lee el libro antes de borrar; usa
+     `eliminar_libro()` (elimina fragmentos); `meta.version` +1 solo si estaba
+     publicado; si no, `obtener_version()`.
+   - **Refactor:** verificación de que no quedan fragmentos huérfanos.
+5. **Restricciones respetadas:** no se tocó `server.py` ni `/ws/chat`; no se
+   agregaron dependencias; no se imprimen secretos; tests sobre
+   `FakeBookRepository` sin red ni MongoDB real; nombres y mensajes en español;
+   auth heredada `X-Admin-Key` del router admin. `docs/prompts.md` sin
+   credenciales.
+
+### Resultado
+
+`python -m pytest -q` → **237 passed** (226 previos + 11 nuevos de T6/T7),
+3.81 s, 1 warning externo de `anyio`. T5 `[x]`, T6 `[x]`, T7 `[x]`; checklist de
+cierre T5–T7 `[x]`. No se marca T8–T10 ni nada no ejecutado.
+
+**Artefactos creados/modificados:**
+
+- `routers/admin.py` (T6 + T7: rutas, helpers, imports)
+- `tests/test_admin_libros.py` (+11 tests; docstring de módulo; limpieza de BOM)
+- `specs/03-endpoints-backend/tasks.md` (T5 `[x]`, T6 `[x]`, T7 `[x]`, checklist T5–T7)
+- `docs/prompts.md` (esta sesión)
+
+---
+
+## Sesión 10 — 2026-11-27
+
+### Prompt
+
+> procede (T8: router público y montaje en `main.py`, continuación de la
+> Parte 03 tras cerrar T5–T7).
+
+### Trabajo realizado
+
+**T8 — Router público y montaje en `main.py` (TDD):**
+
+1. **Rojo:** creado `tests/test_publico.py` con app mínima que incluye
+   `publico_router` y sobreescribe `get_repo`, sobre `FakeBookRepository`, sin
+   auth, sin red ni Mongo. Casos: `GET /api/libros` solo publicados con `id`,
+   sin `_id` ni `hash_texto`; orden `creado` desc / `slug` asc; `[]` si no hay
+   publicados; sin `X-Admin-Key` no responde `401`; `GET /api/libros/{slug}`
+   publicado → `200` `{libro, fragmentos}` por `orden`, sin `_id` ni
+   `hash_texto`; borrador → `404` `"Libro no encontrado."`; inexistente → `404`
+   mismo `detail`; cierre C6/C7 (publicar un borrador desde admin aparece en
+   público; despublicar → `404`). Ampliado `tests/test_main_admin.py`:
+   `main.app` expone `/api/libros` sin clave; admin y público comparten el
+   repositorio inyectado. Rojo confirmado: `ImportError` de `routers.publico`
+   + 2 fallos en `test_main_admin`.
+2. **Verde:** creado `routers/publico.py` con `GET /api/libros`
+   (`listar_libros("publicado")` + `libro_out`) y `GET /api/libros/{slug}`
+   (`obtener_libro` + `estado == "publicado"` + `listar_fragmentos`,
+   `LibroDetalleOut`, `404` genérico); sin dependencia de autenticación; no se
+   expone `hash_texto`. `main.py` importa `publico_router`, monta
+   `app.include_router(publico_router)`, `get_repo` desde `routers.deps`, y
+   mantiene `dependency_overrides.setdefault(get_repo, lambda: repo)`.
+   `python -m pytest tests/test_publico.py tests/test_main_admin.py -q` →
+   **23 passed**.
+3. **Refactor:** docstrings en español; confirmado que público no expone
+   `hash_texto`.
+4. **Restricciones:** no se tocó `server.py` ni `/ws/chat`; no se agregaron
+   dependencias; no se imprimen secretos; no se toca `repositories/*` ni
+   `models/*`. No se marca T9 ni T10.
+
+**Nota:** un test propio de orden usaba slugs `a`/`b` inválidos según el
+patrón de `LibroDB.slug`; corregido a `libro-a`/`libro-b`. No fue un defecto
+de la implementación.
+
+### Resultado
+
+`python -m pytest -q` → **248 passed** (237 previos + 11 nuevos de T8),
+2.76 s, 1 warning externo de `anyio`. T8 `[x]`; checklist T8 `[x]`; T9/T10
+intactos. No se marca nada no ejecutado.
+
+**Artefactos creados/modificados:**
+
+- `routers/publico.py` (nuevo)
+- `main.py` (import + `include_router(publico_router)`)
+- `tests/test_publico.py` (nuevo, 9 tests)
+- `tests/test_main_admin.py` (+2 tests; sin cambios en los previos)
+- `specs/03-endpoints-backend/tasks.md` (T8 `[x]`, checklist T8 `[x]`, header T1-T8)
+- `docs/prompts.md` (esta sesión)

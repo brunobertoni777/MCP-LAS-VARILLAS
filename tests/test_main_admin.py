@@ -216,3 +216,34 @@ class TestSanitizarMensaje:
         resultado = self._fn(mensaje, url)
         assert "clave123" not in resultado
         assert "prod.host" not in resultado or "***" in resultado
+
+
+# ── T8: router público montado en main.app ───────────────────────────────────
+
+def test_main_expone_catalogo_publico_sin_clave(cliente_main):
+    """`main.app` monta `GET /api/libros` y responde sin `X-Admin-Key` (no 401)."""
+    resp = cliente_main.get("/api/libros")
+    assert resp.status_code == 200
+    assert resp.status_code != 401
+    assert resp.json() == []
+
+
+def test_main_admin_y_publico_comparten_repositorio(cliente_main):
+    """Admin y público comparten el mismo repositorio inyectado vía `get_repo`."""
+    import main
+    from tests.ayudas import crear_fragmento_db, crear_libro_db, sembrar_libro
+
+    repo = main.app.dependency_overrides[get_repo]()
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-x", estado="publicado", hash_texto="abc"),
+        (crear_fragmento_db(id="libro-x_01", libro_slug="libro-x"),),
+    )
+
+    resp = cliente_main.get("/api/libros")
+
+    assert resp.status_code == 200
+    slugs = [libro["slug"] for libro in resp.json()]
+    assert "libro-x" in slugs
+    assert all("hash_texto" not in libro for libro in resp.json())
+

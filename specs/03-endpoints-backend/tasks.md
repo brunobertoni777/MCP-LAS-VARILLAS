@@ -2,7 +2,7 @@
 # Taller MCP 3 · Las Varillas Digital
 
 **Derivado de:** `specs/03-endpoints-backend/plan.md`  
-**Estado:** EN CURSO — T1–T4 completadas; T5–T10 pendientes
+**Estado:** EN CURSO - T1-T8 completadas; T9-T10 pendientes
 
 > Convención de estado: `[ ]` pendiente · `[~]` en curso · `[x]` hecho · `[!]` bloqueado
 
@@ -252,14 +252,14 @@
 
 ## T5 — PATCH de fragmentos y versionado
 
-**Estado:** `[ ]`  
+**Estado:** `[x]`  
 **Cubre:** C3, C4, C5, C11, C13  
 **Archivos:** `routers/admin.py`, `tests/test_admin_fragmentos.py`
 
 ### Rojo
 
-- [ ] Crear `tests/test_admin_fragmentos.py` con `TestClient` y `FakeBookRepository`.
-- [ ] Casos de contenido y campos:
+- [x] Crear `tests/test_admin_fragmentos.py` con `TestClient` y `FakeBookRepository`.
+- [x] Casos de contenido y campos:
   - PATCH `contenido` → `200`, contenido actualizado, `version` actual en borrador.
   - PATCH `tags` → normalizados y `tagueo.origen == "manual"`; `tags: []` limpia.
   - PATCH `metadata` → reemplaza; `{}` limpia.
@@ -267,11 +267,11 @@
   - PATCH `tagueo={"revisado": true}` → conserva `origen`.
   - PATCH `tagueo={"origen": "manual"}` → conserva `revisado`.
   - PATCH `tags` + `tagueo.origen` → gana `"manual"`.
-- [ ] Casos de versión:
+- [x] Casos de versión:
   - borrador con cambio real → `meta.version` no cambia.
   - publicado con cambio real → `meta.version` +1 exacto.
   - publicado sin cambios reales → `meta.version` no cambia.
-- [ ] Casos de error:
+- [x] Casos de error:
   - fragmento inexistente → `404`.
   - body `{}` → `422`.
   - `contenido=""` → `422`.
@@ -281,37 +281,37 @@
 
 ### Verde
 
-- [ ] Agregar `PATCH /api/admin/fragmentos/{fragmento_id}`.
-- [ ] Implementar el merge de `TagueoPatch` con `exclude_unset=True`.
-- [ ] Forzar `tagueo.origen = "manual"` cuando se envían `tags`.
-- [ ] Llamar a `actualizar_fragmento()` y decidir la versión:
+- [x] Agregar `PATCH /api/admin/fragmentos/{fragmento_id}`.
+- [x] Implementar el merge de `TagueoPatch` con `exclude_unset=True`.
+- [x] Forzar `tagueo.origen = "manual"` cuando se envían `tags`.
+- [x] Llamar a `actualizar_fragmento()` y decidir la versión:
   - `True` + libro publicado → `incrementar_version()`;
   - resto → `obtener_version()`.
-- [ ] Devolver `FragmentoEditadoOut` con el fragmento relectado.
+- [x] Devolver `FragmentoEditadoOut` con el fragmento relectado.
 
 ### Refactor
 
-- [ ] Extraer `_construir_campos_patch(fragmento, cambios)` si el endpoint supera ~40 líneas.
-- [ ] Revisar que no se modifiquen campos ausentes.
-- [ ] Ejecutar `python -m pytest tests/test_admin_fragmentos.py tests/test_repositorio_fake.py -q`.
+- [x] Extraer `_construir_campos_patch(fragmento, cambios)` si el endpoint supera ~40 líneas.
+- [x] Revisar que no se modifiquen campos ausentes.
+- [x] Ejecutar `python -m pytest tests/test_admin_fragmentos.py tests/test_repositorio_fake.py -q`.
 
 ### Criterio de aceptación
 
-- [ ] Todos los campos editables se comportan según la spec.
-- [ ] La versión se incrementa exactamente una vez y solo cuando corresponde.
-- [ ] Los errores de validación son `422` y el recurso ausente es `404`.
+- [x] Todos los campos editables se comportan según la spec.
+- [x] La versión se incrementa exactamente una vez y solo cuando corresponde.
+- [x] Los errores de validación son `422` y el recurso ausente es `404`.
 
 ---
 
 ## T6 — Publicar y despublicar
 
-**Estado:** `[ ]`  
+**Estado:** `[x]`  
 **Cubre:** C6, C7, C11, C13  
 **Archivos:** `routers/admin.py`, `tests/test_admin_libros.py`
 
 ### Rojo
 
-- [ ] Ampliar `tests/test_admin_libros.py`:
+- [x] Ampliar `tests/test_admin_libros.py`:
   - publicar borrador con fragmentos → `200`, `estado="publicado"`, versión +1;
   - publicar ya publicado → `409`, versión sin cambios;
   - publicar sin fragmentos → `409`, estado sigue `borrador`, versión sin cambios;
@@ -319,76 +319,76 @@
   - despublicar publicado → `200`, `estado="borrador"`, versión +1;
   - despublicar borrador → `409`, versión sin cambios;
   - despublicar inexistente → `404`.
-- [ ] Ejecutar `python -m pytest tests/test_admin_libros.py -q` y confirmar el rojo.
+- [x] Ejecutar `python -m pytest tests/test_admin_libros.py -q` y confirmar el rojo.
 
 **Nota:** la comprobación de que el libro aparece en `GET /api/libros` tras publicar y desaparece tras despublicar se completa en T8, cuando el router público ya existe.
 
 ### Verde
 
-- [ ] Agregar `POST /api/admin/libros/{slug}/publicar`.
-- [ ] Agregar `POST /api/admin/libros/{slug}/despublicar`.
-- [ ] Validar estado y fragmentos antes de actualizar.
-- [ ] Incrementar `meta.version` solo en la transición exitosa.
+- [x] Agregar `POST /api/admin/libros/{slug}/publicar`.
+- [x] Agregar `POST /api/admin/libros/{slug}/despublicar`.
+- [x] Validar estado y fragmentos antes de actualizar.
+- [x] Incrementar `meta.version` solo en la transición exitosa.
 
 ### Refactor
 
-- [ ] Extraer `_obtener_libro_o_404(slug, repo)` y, si aplica, `_transicionar_libro`.
-- [ ] Revisar mensajes de error en español.
-- [ ] Ejecutar `python -m pytest tests/test_admin_libros.py -q`.
+- [x] Extraer `_obtener_libro_o_404(slug, repo)` y, si aplica, `_transicionar_libro`.
+- [x] Revisar mensajes de error en español.
+- [x] Ejecutar `python -m pytest tests/test_admin_libros.py -q`.
 
 ### Criterio de aceptación
 
-- [ ] Las transiciones válidas cambian el estado y la versión exactamente una vez.
-- [ ] Las transiciones inválidas responden `409` sin efectos.
-- [ ] Un libro sin fragmentos no se puede publicar.
+- [x] Las transiciones válidas cambian el estado y la versión exactamente una vez.
+- [x] Las transiciones inválidas responden `409` sin efectos.
+- [x] Un libro sin fragmentos no se puede publicar.
 
 ---
 
 ## T7 — DELETE de libro
 
-**Estado:** `[ ]`  
+**Estado:** `[x]`  
 **Cubre:** C8, C11, C13  
 **Archivos:** `routers/admin.py`, `tests/test_admin_libros.py`
 
 ### Rojo
 
-- [ ] Ampliar `tests/test_admin_libros.py`:
+- [x] Ampliar `tests/test_admin_libros.py`:
   - DELETE de publicado → `200`, libro y fragmentos eliminados, versión +1, detalle admin posterior `404`;
   - DELETE de borrador → `200`, versión sin cambios;
   - DELETE inexistente → `404`;
   - segundo DELETE del mismo slug → `404`.
-- [ ] Ejecutar `python -m pytest tests/test_admin_libros.py -q` y confirmar el rojo.
+- [x] Ejecutar `python -m pytest tests/test_admin_libros.py -q` y confirmar el rojo.
 
 ### Verde
 
-- [ ] Agregar `DELETE /api/admin/libros/{slug}`.
-- [ ] Leer el libro antes de borrar para saber si estaba publicado.
-- [ ] Usar `eliminar_libro()` (ya elimina fragmentos).
-- [ ] Incrementar la versión solo si estaba publicado.
+- [x] Agregar `DELETE /api/admin/libros/{slug}`.
+- [x] Leer el libro antes de borrar para saber si estaba publicado.
+- [x] Usar `eliminar_libro()` (ya elimina fragmentos).
+- [x] Incrementar la versión solo si estaba publicado.
 
 ### Refactor
 
-- [ ] Revisar que no queden fragmentos huérfanos.
-- [ ] Ejecutar `python -m pytest tests/test_admin_libros.py tests/test_repositorio_fake.py -q`.
+- [x] Revisar que no queden fragmentos huérfanos.
+- [x] Ejecutar `python -m pytest tests/test_admin_libros.py tests/test_repositorio_fake.py -q`.
 
 ### Criterio de aceptación
 
-- [ ] El borrado elimina libro y fragmentos.
-- [ ] La versión cambia solo si el libro borrado era público.
-- [ ] El recurso ausente responde `404`.
+- [x] El borrado elimina libro y fragmentos.
+- [x] La versión cambia solo si el libro borrado era público.
+- [x] El recurso ausente responde `404`.
 
 ---
 
 ## T8 — Router público y montaje en `main.py`
 
-**Estado:** `[ ]`  
+**Estado:** `[x]`  
 **Cubre:** C6, C7, C9, C10, C11, C14  
 **Archivos:** `routers/publico.py`, `main.py`, `tests/test_publico.py`, `tests/test_main_admin.py`
 
 ### Rojo
 
-- [ ] Crear `tests/test_publico.py` con una app mínima que incluya `publico_router` y sobreescriba `get_repo`.
-- [ ] Casos:
+- [x] Crear `tests/test_publico.py` con una app mínima que incluya `publico_router` y sobreescriba `get_repo`.
+- [x] Casos:
   - `GET /api/libros` devuelve solo publicados, con `id`, sin `_id` y sin `hash_texto`;
   - orden `creado` descendente y `slug` ascendente;
   - sin publicados → `[]`;
@@ -397,29 +397,29 @@
   - inexistente → `404` con el mismo detalle;
   - sin `X-Admin-Key` → no responde `401`;
   - publicar un borrador desde admin y verlo en `GET /api/libros`; despublicarlo y obtener `404` en el detalle público (cierra C6/C7).
-- [ ] Ampliar `tests/test_main_admin.py`:
+- [x] Ampliar `tests/test_main_admin.py`:
   - `main.app` expone `/api/libros` y responde sin clave;
   - admin y público comparten el repositorio inyectado.
-- [ ] Ejecutar `python -m pytest tests/test_publico.py tests/test_main_admin.py -q` y confirmar el rojo.
+- [x] Ejecutar `python -m pytest tests/test_publico.py tests/test_main_admin.py -q` y confirmar el rojo.
 
 ### Verde
 
-- [ ] Crear `routers/publico.py` con `GET /api/libros` y `GET /api/libros/{slug}`.
-- [ ] Montar `publico_router` en `main.py`.
-- [ ] Importar `get_repo` desde `routers.deps` en `main.py`.
-- [ ] Mantener el `dependency_overrides.setdefault(get_repo, lambda: repo)` del lifespan.
+- [x] Crear `routers/publico.py` con `GET /api/libros` y `GET /api/libros/{slug}`.
+- [x] Montar `publico_router` en `main.py`.
+- [x] Importar `get_repo` desde `routers.deps` en `main.py`.
+- [x] Mantener el `dependency_overrides.setdefault(get_repo, lambda: repo)` del lifespan.
 
 ### Refactor
 
-- [ ] Revisar docstrings y nombres.
-- [ ] Confirmar que no se expone `hash_texto` en público.
-- [ ] Ejecutar `python -m pytest tests/test_publico.py tests/test_main_admin.py -q`.
+- [x] Revisar docstrings y nombres.
+- [x] Confirmar que no se expone `hash_texto` en público.
+- [x] Ejecutar `python -m pytest tests/test_publico.py tests/test_main_admin.py -q`.
 
 ### Criterio de aceptación
 
-- [ ] El catálogo público solo muestra publicados.
-- [ ] El detalle público no filtra la existencia de borradores.
-- [ ] `main.app` monta ambos routers y comparte el repositorio.
+- [x] El catálogo público solo muestra publicados.
+- [x] El detalle público no filtra la existencia de borradores.
+- [x] `main.app` monta ambos routers y comparte el repositorio.
 
 ---
 
@@ -507,14 +507,14 @@
 
 ## Checklist de cierre de la Parte 03
 
-- [ ] T1 — Contratos Pydantic y serialización `id`.
-- [ ] T2 — `listar_libros()` en protocolo, Fake y Mongo.
-- [ ] T3 — `actualizar_fragmento()` en protocolo, Fake y Mongo.
-- [ ] T4 — Dependencia compartida y lectura administrativa.
-- [ ] T5 — PATCH de fragmentos y versionado.
-- [ ] T6 — Publicar y despublicar.
-- [ ] T7 — DELETE de libro.
-- [ ] T8 — Router público y montaje en `main.py`.
+- [x] T1 — Contratos Pydantic y serialización `id`.
+- [x] T2 — `listar_libros()` en protocolo, Fake y Mongo.
+- [x] T3 — `actualizar_fragmento()` en protocolo, Fake y Mongo.
+- [x] T4 — Dependencia compartida y lectura administrativa.
+- [x] T5 - PATCH de fragmentos y versionado.
+- [x] T6 - Publicar y despublicar.
+- [x] T7 - DELETE de libro.
+- [x] T8 — Router público y montaje en `main.py`.
 - [ ] T9 — Matriz de autenticación.
 - [ ] T10 — Regresión, verificación y documentación.
 

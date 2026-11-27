@@ -37,6 +37,7 @@ from repository import FundacionRepository
 from repositories.mongo import MongoBookRepository
 from services.tagger import ManualTagger
 from routers.admin import router as admin_router
+from routers.publico import router as publico_router
 from routers.deps import get_repo
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -141,6 +142,7 @@ app.add_middleware(
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(admin_router)
+app.include_router(publico_router)
 
 # ── Endpoints heredados ───────────────────────────────────────────────────────
 @app.get("/")
