@@ -2,7 +2,7 @@
 # Taller MCP 3 · Las Varillas Digital
 
 **Derivado de:** `specs/03-endpoints-backend/plan.md`  
-**Estado:** EN CURSO - T1-T8 completadas; T9-T10 pendientes
+**Estado:** EN CURSO - T1-T9 completadas; T10 pendiente
 
 > Convención de estado: `[ ]` pendiente · `[~]` en curso · `[x]` hecho · `[!]` bloqueado
 
@@ -425,13 +425,13 @@
 
 ## T9 — Matriz de autenticación (regresión)
 
-**Estado:** `[ ]`  
+**Estado:** `[x]`  
 **Cubre:** C11  
 **Archivos:** `tests/test_autenticacion_endpoints.py`
 
 ### Rojo
 
-- [ ] Crear `tests/test_autenticacion_endpoints.py` con una matriz parametrizada de todas las rutas admin:
+- [x] Crear `tests/test_autenticacion_endpoints.py` con una matriz parametrizada de todas las rutas admin:
   - `POST /api/admin/libros`
   - `PUT /api/admin/cargas/{id}/partes/{n}`
   - `GET /api/admin/cargas/{id}`
@@ -442,28 +442,28 @@
   - `POST /api/admin/libros/{slug}/publicar`
   - `POST /api/admin/libros/{slug}/despublicar`
   - `DELETE /api/admin/libros/{slug}`
-- [ ] Para cada ruta: sin header → `401`; header inválido → `401`.
-- [ ] Para `GET /api/libros` y `GET /api/libros/{slug}`: sin header → distinto de `401`.
-- [ ] Ejecutar `python -m pytest tests/test_autenticacion_endpoints.py -q`.
+- [x] Para cada ruta: sin header → `401`; header inválido → `401`.
+- [x] Para `GET /api/libros` y `GET /api/libros/{slug}`: sin header → distinto de `401`.
+- [x] Ejecutar `python -m pytest tests/test_autenticacion_endpoints.py -q`.
 
 **Nota de proceso:** las rutas existentes ya responden `401` por la dependencia del router; el rojo se manifiesta en las rutas nuevas antes de T4–T8. Si al escribir el test todas las rutas ya están cubiertas, documentar que el rojo no aplica porque la dependencia es heredada y el test queda como regresión.
 
 ### Verde
 
-- [ ] Confirmar que todas las rutas nuevas heredan `dependencies=[Depends(validar_admin_key)]`.
-- [ ] Si alguna ruta no lo hace, agregar la dependencia.
-- [ ] No agregar autenticación a `routers/publico.py`.
+- [x] Confirmar que todas las rutas nuevas heredan `dependencies=[Depends(validar_admin_key)]`.
+- [x] Si alguna ruta no lo hace, agregar la dependencia.
+- [x] No agregar autenticación a `routers/publico.py`.
 
 ### Refactor
 
-- [ ] Parametrizar método, ruta, body y headers esperados.
-- [ ] Evitar duplicar la lista de rutas en varios tests.
+- [x] Parametrizar método, ruta, body y headers esperados.
+- [x] Evitar duplicar la lista de rutas en varios tests.
 
 ### Criterio de aceptación
 
-- [ ] Ninguna ruta admin es accesible sin clave.
-- [ ] Ninguna ruta pública responde `401` por falta de clave.
-- [ ] La clave no aparece en respuestas ni logs.
+- [x] Ninguna ruta admin es accesible sin clave.
+- [x] Ninguna ruta pública responde `401` por falta de clave.
+- [x] La clave no aparece en respuestas ni logs.
 
 ---
 
@@ -515,7 +515,7 @@
 - [x] T6 - Publicar y despublicar.
 - [x] T7 - DELETE de libro.
 - [x] T8 — Router público y montaje en `main.py`.
-- [ ] T9 — Matriz de autenticación.
+- [x] T9 — Matriz de autenticación.
 - [ ] T10 — Regresión, verificación y documentación.
 
 **Criterios C1–C15 cubiertos:** `[ ]`  

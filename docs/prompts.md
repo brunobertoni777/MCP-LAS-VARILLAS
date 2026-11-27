@@ -507,3 +507,51 @@ intactos. No se marca nada no ejecutado.
 - `tests/test_main_admin.py` (+2 tests; sin cambios en los previos)
 - `specs/03-endpoints-backend/tasks.md` (T8 `[x]`, checklist T8 `[x]`, header T1-T8)
 - `docs/prompts.md` (esta sesión)
+
+---
+
+## Sesión 11 — 2026-11-27
+
+### Prompt
+
+> comitea y pushea y procede (T9: matriz de autenticación, tras cerrar T8).
+
+### Trabajo realizado
+
+1. **Commit + push previo:** `fad2722` `e497ce2..fad2722 main -> main` con el
+   trabajo T5–T8 (8 archivos, +768/−75), sin secretos.
+2. **T9 — Matriz de autenticación (regresión, TDD):** creado
+   `tests/test_autenticacion_endpoints.py` con app FastAPI mínima
+   (`admin_router` + `publico_router`, `FakeBookRepository`, sin red ni Mongo)
+   y matriz `RUTAS_ADMIN` parametrizada con las **10 rutas admin**:
+   `POST /api/admin/libros`, `PUT /api/admin/cargas/{id}/partes/{n}`,
+   `GET /api/admin/cargas/{id}`, `POST /api/admin/cargas/{id}/finalizar`,
+   `GET /api/admin/libros`, `GET /api/admin/libros/{slug}`,
+   `PATCH /api/admin/fragmentos/{id}`, `POST /api/admin/libros/{slug}/publicar`,
+   `POST /api/admin/libros/{slug}/despublicar`, `DELETE /api/admin/libros/{slug}`.
+   Por cada ruta, **sin header `X-Admin-Key` → `401`** y **header inválido →
+   `401`**, con bodies válidos (no confundir `401` con `422`). Rutas públicas
+   `GET /api/libros` y `GET /api/libros/{slug}` sin clave → no `401`
+   (`200`/`404`). `401` antes de lógica de negocio. La clave (inválida o
+   `ADMIN_KEY` real) no aparece en respuestas ni en logs (`caplog`).
+   - **Rojo no aplica** (nota de proceso de la spec): todas las rutas ya
+     responden `401` por la dependencia `validar_admin_key` a nivel de router
+     (`dependencies=[Depends(validar_admin_key)]` en `routers/admin.py`); el
+     test se deja como **regresión**. No hubo que agregar dependencia a ninguna
+     ruta; **no** se agregó autenticación a `routers/publico.py`.
+   - `python -m pytest tests/test_autenticacion_endpoints.py -q` → **26 passed**.
+3. **Restricciones:** no se tocó `server.py` ni `/ws/chat`; no se agregaron
+   dependencias; no se imprimen secretos; tests sobre `FakeBookRepository`;
+   no se marca T10; `docs/prompts.md` sin credenciales.
+
+### Resultado
+
+`python -m pytest -q` → **274 passed** (248 previos + 26 nuevos de T9),
+2.94 s, 1 warning externo de `anyio`. T9 `[x]`; checklist T9 `[x]`; header
+T1-T9; T10 `[ ]`. No se marca nada no ejecutado.
+
+**Artefactos creados/modificados:**
+
+- `tests/test_autenticacion_endpoints.py` (nuevo, 26 tests)
+- `specs/03-endpoints-backend/tasks.md` (T9 `[x]`, checklist T9 `[x]`, header T1-T9)
+- `docs/prompts.md` (esta sesión)
