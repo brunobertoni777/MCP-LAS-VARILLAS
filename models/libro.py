@@ -26,7 +26,7 @@ class LibroOut(BaseModel):
     """Representación pública del libro (GET /api/libros)."""
     model_config = ConfigDict(populate_by_name=True)
 
-    id: str = Field(alias="_id")
+    id: str = Field(alias="_id", serialization_alias="id")
     slug: str
     titulo: str
     autor: str
@@ -36,6 +36,11 @@ class LibroOut(BaseModel):
     resumen: str = ""
     temas: list[str] = Field(default_factory=list)
     creado: datetime
+
+
+class LibroAdminOut(LibroOut):
+    """Representación administrativa del libro; incluye hash_texto."""
+    hash_texto: str | None = None
 
 
 class LibroDB(BaseModel):

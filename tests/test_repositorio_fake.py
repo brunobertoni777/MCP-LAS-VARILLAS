@@ -6,8 +6,10 @@ del protocolo BookRepository).
 11 tests unitarios asíncronos sin base de datos ni red.
 """
 import pytest
+from datetime import datetime, timezone
 from models.libro import LibroIn, LibroDB, LibroOut
 from models.fragmento import FragmentoDB, FragmentoOut, TagueoInfo
+from tests.ayudas import crear_fragmento_db, crear_libro_db, sembrar_libro
 
 
 @pytest.fixture
@@ -225,3 +227,197 @@ async def test_guardar_fragmentos_upsert(repo):
     fragmentos = await repo.listar_fragmentos("slug-upsert")
     assert len(fragmentos) == 1
     assert fragmentos[0].contenido == "Versión actualizada"
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# T2 (Parte 03) — listar_libros() y listar_libros_publicados()
+# ═══════════════════════════════════════════════════════════════════════════════
+
+async def test_listar_libros_devuelve_todos(repo):
+    """listar_libros() sin filtro devuelve borradores y publicados."""
+    sembrar_libro(repo, crear_libro_db(slug="libro-b", estado="borrador"))
+    sembrar_libro(repo, crear_libro_db(slug="libro-a", estado="publicado"))
+
+    libros = await repo.listar_libros()
+
+    assert {libro.slug for libro in libros} == {"libro-a", "libro-b"}
+    assert all(isinstance(libro, LibroDB) for libro in libros)
+
+
+async def test_listar_libros_filtra_por_estado(repo):
+    """listar_libros(estado) devuelve solo los libros de ese estado."""
+    sembrar_libro(repo, crear_libro_db(slug="libro-borrador", estado="borrador"))
+    sembrar_libro(repo, crear_libro_db(slug="libro-publicado", estado="publicado"))
+
+    publicados = await repo.listar_libros("publicado")
+    borradores = await repo.listar_libros("borrador")
+
+    assert [libro.slug for libro in publicados] == ["libro-publicado"]
+    assert [libro.slug for libro in borradores] == ["libro-borrador"]
+    assert await repo.listar_libros("inexistente") == []
+
+
+async def test_listar_libros_ordena_creado_desc_y_slug_asc(repo):
+    """Ordena por creado descendente; los empates se resuelven por slug ascendente."""
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-viejo", creado=datetime(2024, 1, 1, tzinfo=timezone.utc)),
+    )
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-nuevo", creado=datetime(2024, 6, 1, tzinfo=timezone.utc)),
+    )
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-b", creado=datetime(2024, 3, 1, tzinfo=timezone.utc)),
+    )
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-a", creado=datetime(2024, 3, 1, tzinfo=timezone.utc)),
+    )
+
+    libros = await repo.listar_libros()
+
+    assert [libro.slug for libro in libros] == [
+        "libro-nuevo",
+        "libro-a",
+        "libro-b",
+        "libro-viejo",
+    ]
+
+
+async def test_listar_libros_normaliza_creado_naive_para_ordenar(repo):
+    """Un creado naive no rompe el orden frente a uno con zona horaria."""
+    sembrar_libro(repo, crear_libro_db(slug="libro-naive", creado=datetime(2024, 5, 1)))
+    sembrar_libro(
+        repo,
+        crear_libro_db(slug="libro-aware", creado=datetime(2024, 1, 1, tzinfo=timezone.utc)),
+    )
+
+    libros = await repo.listar_libros()
+
+    assert [libro.slug for libro in libros] == ["libro-naive", "libro-aware"]
+
+
+async def test_listar_libros_publicados_devuelve_libro_out_con_id(repo):
+    """listar_libros_publicados() mantiene el contrato de LibroOut con `id`."""
+    sembrar_libro(
+        repo,
+        crear_libro_db(
+            slug="libro-publicado",
+            estado="publicado",
+            libro_id="id-publicado",
+        ),
+    )
+
+    publicados = await repo.listar_libros_publicados()
+
+    assert len(publicados) == 1
+    assert isinstance(publicados[0], LibroOut)
+    assert publicados[0].id == "id-publicado"
+
+
+async def test_listar_libros_publicados_delega_en_listar_libros(repo, monkeypatch):
+    """listar_libros_publicados() reutiliza listar_libros('publicado')."""
+    llamadas = []
+
+    async def listar_libros_falso(estado=None):
+        llamadas.append(estado)
+        return []
+
+    monkeypatch.setattr(repo, "listar_libros", listar_libros_falso)
+
+    assert await repo.listar_libros_publicados() == []
+    assert llamadas == ["publicado"]
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# T3 (Parte 03) — actualizar_fragmento()
+# ═══════════════════════════════════════════════════════════════════════════════
+
+async def test_actualizar_fragmento_inexistente_devuelve_false(repo):
+    """Un fragmento inexistente no se puede actualizar."""
+    assert await repo.actualizar_fragmento("no-existe", {"contenido": "Nuevo"}) is False
+
+
+async def test_actualizar_fragmento_contenido(repo):
+    """Cambiar el contenido devuelve True y persiste el cambio."""
+    fragmento = crear_fragmento_db(id="frag_t3_01", contenido="Texto original")
+    sembrar_libro(repo, crear_libro_db(slug="libro-prueba"), (fragmento,))
+
+    assert await repo.actualizar_fragmento(
+        "frag_t3_01", {"contenido": "Texto nuevo"}
+    ) is True
+
+    actualizado = await repo.obtener_fragmento("frag_t3_01")
+    assert actualizado.contenido == "Texto nuevo"
+
+
+async def test_actualizar_fragmento_tags_normalizados(repo):
+    """Los tags se normalizan antes de persistir."""
+    fragmento = crear_fragmento_db(id="frag_t3_tags", tags=["viejo"])
+    sembrar_libro(repo, crear_libro_db(slug="libro-prueba"), (fragmento,))
+
+    assert await repo.actualizar_fragmento(
+        "frag_t3_tags", {"tags": ["Ferrocarril", "estación"]}
+    ) is True
+
+    actualizado = await repo.obtener_fragmento("frag_t3_tags")
+    assert actualizado.tags == ["ferrocarril", "estacion"]
+
+
+async def test_actualizar_fragmento_tagueo_completo(repo):
+    """Un tagueo completo enviado como dict se persiste."""
+    fragmento = crear_fragmento_db(id="frag_t3_tagueo")
+    sembrar_libro(repo, crear_libro_db(slug="libro-prueba"), (fragmento,))
+
+    assert await repo.actualizar_fragmento(
+        "frag_t3_tagueo",
+        {"tagueo": {"origen": "manual", "revisado": True}},
+    ) is True
+
+    actualizado = await repo.obtener_fragmento("frag_t3_tagueo")
+    assert actualizado.tagueo.origen == "manual"
+    assert actualizado.tagueo.revisado is True
+
+
+async def test_actualizar_fragmento_sin_cambios_devuelve_false(repo):
+    """Actualizar con el mismo valor no cuenta como cambio."""
+    fragmento = crear_fragmento_db(id="frag_t3_noop", contenido="Texto original")
+    sembrar_libro(repo, crear_libro_db(slug="libro-prueba"), (fragmento,))
+
+    assert await repo.actualizar_fragmento(
+        "frag_t3_noop", {"contenido": "Texto original"}
+    ) is False
+
+
+async def test_actualizar_fragmento_tags_equivalentes_devuelve_false(repo):
+    """Tags que normalizan al mismo valor no cuentan como cambio."""
+    fragmento = crear_fragmento_db(id="frag_t3_tags_noop", tags=["ferrocarril"])
+    sembrar_libro(repo, crear_libro_db(slug="libro-prueba"), (fragmento,))
+
+    assert await repo.actualizar_fragmento(
+        "frag_t3_tags_noop", {"tags": ["Ferrocarril", " ferrocarril "]}
+    ) is False
+
+
+async def test_actualizar_fragmento_metadata_vacia_limpia(repo):
+    """`metadata={}` limpia la metadata existente."""
+    fragmento = crear_fragmento_db(id="frag_t3_meta", metadata={"clave": "valor"})
+    sembrar_libro(repo, crear_libro_db(slug="libro-prueba"), (fragmento,))
+
+    assert await repo.actualizar_fragmento("frag_t3_meta", {"metadata": {}}) is True
+
+    actualizado = await repo.obtener_fragmento("frag_t3_meta")
+    assert actualizado.metadata == {}
+
+
+async def test_actualizar_fragmento_titulo_vacio_limpia(repo):
+    """`titulo=""` limpia el título existente."""
+    fragmento = crear_fragmento_db(id="frag_t3_titulo", titulo="Capítulo")
+    sembrar_libro(repo, crear_libro_db(slug="libro-prueba"), (fragmento,))
+
+    assert await repo.actualizar_fragmento("frag_t3_titulo", {"titulo": ""}) is True
+
+    actualizado = await repo.obtener_fragmento("frag_t3_titulo")
+    assert actualizado.titulo == ""

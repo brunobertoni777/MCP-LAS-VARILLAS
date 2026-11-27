@@ -155,3 +155,227 @@ Tareas completadas siguiendo TDD estricto (rojo -> verde):
   - `tests/test_main_admin.py:168-218` contiene `TestSanitizarMensaje` con 5 tests: contraseña vacía (mensaje intacto), `%40`, caracteres especiales (`:` y `/`), contraseña simple y URL completa. Los 3 casos pedidos ya existían; no se duplicaron.
   - **Nota de proceso:** al retomar la sesión el árbol ya estaba en verde; no se pudo reproducir el paso rojo original porque el repositorio Git no tiene commits (`git diff --stat` vacío). Se documenta el estado final y la cobertura existente.
   - Resultado: 136 tests pasando en verde (12 en `tests/test_main_admin.py`).
+
+---
+
+## Sesión 4 — 2026-11-26
+
+### Especificación de la Parte 03: Endpoints restantes del Backend
+
+**Prompt (resumen):** iniciar la Parte 03 — Endpoints restantes del Backend
+(Admin + Catálogo Público) ejecutando únicamente la fase SDD de especificación
+y planificación, sin escribir código ni tests. Se pidió cubrir listado y detalle
+admin, PATCH de fragmentos, publicar/despublicar, DELETE de libro, rutas
+públicas `GET /api/libros` y `GET /api/libros/{slug}`, contratos HTTP completos
+y criterios verificables C1–Cn, además de registrar el paso en este archivo.
+
+**Auditoría del estado actual:**
+
+- Solo existe `routers/admin.py` con los endpoints de la Parte 02:
+  `POST /api/admin/libros`, `PUT /api/admin/cargas/{carga_id}/partes/{n}`,
+  `GET /api/admin/cargas/{carga_id}` y
+  `POST /api/admin/cargas/{carga_id}/finalizar`.
+- No existe `routers/publico.py`.
+- `BookRepository` no tiene listado completo por estado ni actualización de un
+  fragmento individual.
+- `LibroOut.id` usa el alias `_id`; FastAPI serializaría `_id`, no `id`.
+- `MongoBookRepository.obtener_libro()` y `buscar_libro_por_hash()` conservan
+  `_id` como `ObjectId`; la validación de `LibroDB` falla con documentos reales.
+- `FragmentoIn` ya existe, pero no valida “al menos un campo” ni exige
+  `contenido` no vacío.
+
+**Artefactos creados:**
+
+- `specs/03-endpoints-backend/spec.md` — objetivo, brecha, historias de usuario,
+  decisiones de contrato, criterios C1–C15, contratos HTTP completos y reglas de
+  `meta.version`.
+- `specs/03-endpoints-backend/plan.md` — arquitectura, piezas, decisiones
+  técnicas, contrato de repositorio, diseño de routers, impacto en `main.py`,
+  estrategia de tests y riesgos.
+- `specs/03-endpoints-backend/tasks.md` — tareas atómicas T1–T10 en ciclo
+  Rojo → Verde → Refactor, con checklist de cierre.
+
+**Decisiones propuestas (pendientes de aprobación):**
+
+1. `PATCH /api/admin/fragmentos/{fragmento_id}` plano.
+2. `LibroAdminOut` extiende `LibroOut` con `hash_texto`; el público nunca lo expone.
+3. Transiciones inválidas responden `409` sin incrementar `meta.version`.
+4. Publicar exige al menos un fragmento.
+5. DELETE de un libro publicado incrementa `meta.version`; el de un borrador no.
+6. PATCH de un fragmento de libro publicado incrementa `meta.version` solo si
+   hubo un cambio real.
+7. Listados ordenados por `creado` descendente y `slug` ascendente.
+8. Sin paginación ni filtros en esta parte.
+9. `LibroOut` serializa `id` (no `_id`) mediante `serialization_alias`.
+10. Las lecturas Mongo normalizan `_id` `ObjectId` a `str`.
+
+**Resultado:** documentación SDD completa. No se modificó código de aplicación
+ni se crearon tests. Suite existente sin cambios: 136 tests en verde. Pendiente
+la aprobación de la spec y de las decisiones propuestas antes de iniciar T1.
+
+---
+
+## Sesión 5 — 2026-11-26
+
+### Prompt
+
+> "Confirmadas las 10 decisiones, los criterios C1–C15 y el plan de
+> `specs/03-endpoints-backend/`. Arranquemos con **SOLO la Tarea T1**
+> (Contratos Pydantic: `TagueoPatch`, `FragmentoIn`, `LibroAdminOut`,
+> `models/respuestas.py`, serialización `id`) en ciclo TDD estricto
+> (**Rojo → Verde → Refactor**)."
+
+### Trabajo realizado
+
+1. **Rojo:** creados `tests/ayudas.py` (fábricas `crear_libro_db`,
+   `crear_fragmento_db`, `sembrar_libro`) y `tests/test_modelos_endpoints.py`
+   (36 tests: `TagueoPatch`, `FragmentoIn`, serialización de `id` en `LibroOut`,
+   `LibroAdminOut` y modelos de respuesta). Resultado: 26 fallos esperados.
+2. **Verde:** modificados `models/fragmento.py` (`TagueoPatch`, validadores de
+   “al menos un campo”, `contenido` con `min_length=1`) y `models/libro.py`
+   (`serialization_alias="id"`, `LibroAdminOut`); creado
+   `models/respuestas.py` con `LibroDetalleOut`, `LibroDetalleAdminOut`,
+   `FragmentoEditadoOut`, `TransicionLibroOut` y `EliminarLibroOut`.
+   Resultado: 36/36 tests de T1 en verde.
+3. **Refactor:** revisión de docstrings y confirmación de que `LibroDB` conserva
+   `_id` como alias de validación sin alias de serialización. Sin cambios
+   adicionales.
+4. **Regresión:** `python -m pytest -q` → **172 passed** (136 previos + 36
+   nuevos), 1.75 s, 1 warning externo de `anyio`.
+
+**Artefactos creados/modificados:**
+
+- `tests/ayudas.py` (nuevo)
+- `tests/test_modelos_endpoints.py` (nuevo)
+- `models/fragmento.py` (modificado)
+- `models/libro.py` (modificado)
+- `models/respuestas.py` (nuevo)
+- `specs/03-endpoints-backend/tasks.md` (T1 marcada como completada)
+
+**Resultado:** T1 cerrada en verde. Próxima tarea pendiente: T2
+(`listar_libros()` en protocolo, Fake y Mongo).
+
+---
+
+## Sesión 6 — 2026-11-26
+
+### Prompt
+
+> "arranca"
+
+### Trabajo realizado
+
+1. **Rojo:** ampliado `tests/test_repositorio_fake.py` con 6 tests de
+   `listar_libros()` (filtro por estado, orden `creado` desc / `slug` asc,
+   normalización de fechas naive y delegación de `listar_libros_publicados`).
+   Creado `tests/test_mongo_repositorio.py` con `CursorFalso`, `ColeccionFalsa`
+   y `DBFalsa` para probar `MongoBookRepository` sin Mongo real (8 tests:
+   normalización de `_id`, consulta por estado, orden del cursor y lecturas
+   puntuales). Resultado: 13 fallos esperados (`AttributeError` y
+   `ValidationError` por `ObjectId`).
+2. **Verde:** agregado `listar_libros(estado)` al protocolo
+   `BookRepository`; implementado en `FakeBookRepository` con helpers
+   `_creado_utc`, `_clave_orden_libro` y `_a_libro_out`; implementado en
+   `MongoBookRepository` con `_documento_a_libro` y orden
+   `[("creado", DESCENDING), ("slug", ASCENDING)]`. `listar_libros_publicados`
+   ahora delega en `listar_libros("publicado")` en ambos repos.
+3. **Refactor:** helpers extraídos y reutilizados; sin cambios funcionales
+   adicionales.
+4. **Regresión:** `python -m pytest -q` → **186 passed** (172 previos + 14
+   nuevos), 1.82 s, 1 warning externo de `anyio`.
+
+**Artefactos creados/modificados:**
+
+- `repositories/base.py` (protocolo ampliado)
+- `repositories/fake.py` (implementación y helpers)
+- `repositories/mongo.py` (implementación, `_documento_a_libro`, `_a_libro_out`)
+- `tests/test_repositorio_fake.py` (6 tests nuevos)
+- `tests/test_mongo_repositorio.py` (nuevo, 8 tests)
+- `specs/03-endpoints-backend/tasks.md` (T2 marcada como completada)
+
+**Resultado:** T2 cerrada en verde. Próxima tarea pendiente: T3
+(`actualizar_fragmento()` en protocolo, Fake y Mongo).
+
+---
+
+## Sesión 7 — 2026-11-26
+
+### Prompt
+
+> "arranca"
+
+### Trabajo realizado
+
+1. **Rojo:** ampliado `tests/test_repositorio_fake.py` con 8 tests de
+   `actualizar_fragmento()` (inexistente, contenido, tags normalizados, tagueo
+   completo, no-op, tags equivalentes, `metadata={}` y `titulo=""`). Ampliado
+   `tests/test_mongo_repositorio.py` con `ResultadoUpdateFalso`, `update_one` en
+   `ColeccionFalsa` y 6 tests (inexistente, cambio real, no-op, `campos={}`,
+   tags normalizados y conversión de `tagueo`). Resultado: 14 fallos esperados
+   por `AttributeError`.
+2. **Verde:** agregado `actualizar_fragmento(id, campos)` al protocolo
+   `BookRepository`; creado `repositories/comun.py` con
+   `normalizar_cambios_fragmento()`; implementado en Fake (comparación campo a
+   campo y revalidación de `FragmentoDB`) y en Mongo (`update_one` con
+   `matched_count > 0 and modified_count > 0`).
+3. **Refactor:** helper de normalización compartido; verificado que el
+   repositorio no incrementa `meta.version`.
+4. **Regresión:** `python -m pytest -q` → **200 passed** (186 previos + 14
+   nuevos), 2.29 s, 1 warning externo de `anyio`.
+
+**Hallazgo de contrato:** `normalizar_tags()` conserva el orden de primera
+aparición y no ordena alfabéticamente, a diferencia de la regla 4 de
+`CLAUDE.md`. Se ajustaron los tests de T3 al comportamiento vigente y la
+discrepancia quedó anotada en `tasks.md` para una decisión posterior.
+
+**Artefactos creados/modificados:**
+
+- `repositories/base.py` (protocolo ampliado)
+- `repositories/comun.py` (nuevo helper compartido)
+- `repositories/fake.py` (implementación de `actualizar_fragmento`)
+- `repositories/mongo.py` (implementación de `actualizar_fragmento`)
+- `tests/test_repositorio_fake.py` (8 tests nuevos)
+- `tests/test_mongo_repositorio.py` (6 tests nuevos y dobles ampliados)
+- `specs/03-endpoints-backend/tasks.md` (T3 marcada como completada)
+
+**Resultado:** T3 cerrada en verde. Próxima tarea pendiente: T4
+(`routers/deps.py`, `routers/presentadores.py` y rutas `GET` admin de listado y
+detalle).
+
+---
+
+## Sesión 8 — 2026-11-26
+
+### Prompt
+
+> "arranca"
+
+### Trabajo realizado
+
+1. **Rojo:** creado `tests/test_admin_libros.py` con 6 tests sobre una app
+   FastAPI mínima con `admin_router` y `FakeBookRepository`: listado con
+   borradores y publicados, orden `creado` desc / `slug` asc, lista vacía,
+   detalle con fragmentos ordenados, borrador visible y `404` genérico.
+   Resultado: 6 fallos esperados (`405` en listado y `404` en detalle).
+2. **Verde:** creado `routers/deps.py` con `get_repo()`; creado
+   `routers/presentadores.py` con `libro_out`, `libro_admin_out` y
+   `fragmento_out`; agregadas `GET /api/admin/libros` y
+   `GET /api/admin/libros/{slug}`; `routers/admin.py` reexporta `get_repo` desde
+   `routers.deps`; `main.py` importa `get_repo` desde `routers.deps`.
+3. **Refactor:** eliminados `get_db_async` y `MongoBookRepository` de
+   `routers/admin.py`; actualizado el docstring del módulo; confirmada la
+   compatibilidad de los imports existentes desde `routers.admin`.
+4. **Regresión:** `python -m pytest -q` → **206 passed** (200 previos + 6
+   nuevos), 1.94 s, 1 warning externo de `anyio`.
+
+**Artefactos creados/modificados:**
+
+- `routers/deps.py` (nuevo)
+- `routers/presentadores.py` (nuevo)
+- `routers/admin.py` (rutas GET y reexportación de `get_repo`)
+- `main.py` (import de `get_repo` desde `routers.deps`)
+- `tests/test_admin_libros.py` (nuevo, 6 tests)
+- `specs/03-endpoints-backend/tasks.md` (T4 marcada como completada)
+
+**Resultado:** T4 cerrada en verde. Próxima tarea pendiente: T5
+(`PATCH /api/admin/fragmentos/{fragmento_id}`, merge de `tagueo` y versionado).

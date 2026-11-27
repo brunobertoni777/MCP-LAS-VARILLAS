@@ -9,6 +9,7 @@ import re
 from datetime import datetime, timezone
 from models.libro import LibroIn, LibroDB, LibroOut
 from models.fragmento import FragmentoDB, FragmentoOut
+from repositories.comun import normalizar_cambios_fragmento
 from services.tagger import normalizar_tags
 
 
@@ -18,6 +19,34 @@ def _generar_slug(titulo: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", s)
     s = s.strip("-")
     return s or "libro"
+
+
+def _creado_utc(libro: LibroDB) -> datetime:
+    """Normaliza `creado` a UTC para poder ordenar fechas naive y aware."""
+    if libro.creado.tzinfo is None:
+        return libro.creado.replace(tzinfo=timezone.utc)
+    return libro.creado.astimezone(timezone.utc)
+
+
+def _clave_orden_libro(libro: LibroDB) -> tuple[float, str]:
+    """Clave de orden: creado descendente y slug ascendente."""
+    return (-_creado_utc(libro).timestamp(), libro.slug)
+
+
+def _a_libro_out(libro: LibroDB) -> LibroOut:
+    """Convierte el documento interno en su representación pública."""
+    return LibroOut(
+        _id=libro.id,
+        slug=libro.slug,
+        titulo=libro.titulo,
+        autor=libro.autor,
+        anio=libro.anio,
+        fuente_tipo=libro.fuente_tipo,
+        estado=libro.estado,
+        resumen=libro.resumen,
+        temas=libro.temas,
+        creado=libro.creado,
+    )
 
 
 class FakeBookRepository:
@@ -38,25 +67,17 @@ class FakeBookRepository:
         self.cargas: dict[str, dict] = cargas if cargas is not None else {}
 
     # ── Libros ─────────────────────────────────────────────────────────────
+    async def listar_libros(self, estado: str | None = None) -> list[LibroDB]:
+        libros = [
+            libro
+            for libro in self.libros.values()
+            if estado is None or libro.estado == estado
+        ]
+        libros.sort(key=_clave_orden_libro)
+        return libros
+
     async def listar_libros_publicados(self) -> list[LibroOut]:
-        resultado = []
-        for libro in self.libros.values():
-            if libro.estado == "publicado":
-                resultado.append(
-                    LibroOut(
-                        _id=libro.id,
-                        slug=libro.slug,
-                        titulo=libro.titulo,
-                        autor=libro.autor,
-                        anio=libro.anio,
-                        fuente_tipo=libro.fuente_tipo,
-                        estado=libro.estado,
-                        resumen=libro.resumen,
-                        temas=libro.temas,
-                        creado=libro.creado,
-                    )
-                )
-        return resultado
+        return [_a_libro_out(libro) for libro in await self.listar_libros("publicado")]
 
     async def obtener_libro(self, slug: str) -> LibroDB | None:
         return self.libros.get(slug)
@@ -135,6 +156,20 @@ class FakeBookRepository:
             tags_norm = normalizar_tags(f.tags)
             f_guardado = f.model_copy(update={"tags": tags_norm})
             self.fragmentos[f.id] = f_guardado
+
+    async def actualizar_fragmento(self, id: str, campos: dict) -> bool:
+        fragmento = self.fragmentos.get(id)
+        if fragmento is None or not campos:
+            return False
+
+        cambios = normalizar_cambios_fragmento(campos)
+        datos = fragmento.model_dump()
+        if all(datos.get(campo) == valor for campo, valor in cambios.items()):
+            return False
+
+        datos.update(cambios)
+        self.fragmentos[id] = FragmentoDB.model_validate(datos)
+        return True
 
     async def eliminar_fragmentos(self, libro_slug: str) -> int:
         a_eliminar = [

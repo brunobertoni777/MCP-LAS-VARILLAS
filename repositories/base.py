@@ -15,6 +15,13 @@ class BookRepository(Protocol):
     """Protocolo formal para repositorios de libros, fragmentos y metadata."""
 
     # ── Libros ─────────────────────────────────────────────────────────────
+    async def listar_libros(self, estado: str | None = None) -> list[LibroDB]:
+        """Devuelve libros ordenados por creado descendente y slug ascendente.
+
+        Si se indica `estado`, filtra por ese valor ('borrador' o 'publicado').
+        """
+        ...
+
     async def listar_libros_publicados(self) -> list[LibroOut]:
         """Devuelve todos los libros con estado 'publicado'."""
         ...
@@ -46,6 +53,10 @@ class BookRepository(Protocol):
 
     async def guardar_fragmentos(self, fragmentos: list[FragmentoDB]) -> None:
         """Inserta o actualiza fragmentos, normalizando sus tags previamente."""
+        ...
+
+    async def actualizar_fragmento(self, id: str, campos: dict) -> bool:
+        """Actualiza campos de un fragmento. Devuelve True solo si hubo cambios reales."""
         ...
 
     async def eliminar_fragmentos(self, libro_slug: str) -> int:

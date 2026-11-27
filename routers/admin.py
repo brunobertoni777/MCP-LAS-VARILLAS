@@ -2,7 +2,9 @@
 routers/admin.py
 ────────────────
 Endpoints de administración para gestión de libros y cargas por partes (/api/admin/*).
-Cubre los Criterios B2, B3, B4, B5, B7 y B8:
+Cubre los Criterios B2, B3, B4, B5, B7 y B8, y C1/C2 de la Parte 03:
+- GET /api/admin/libros: listado de borradores y publicados.
+- GET /api/admin/libros/{slug}: detalle del libro con sus fragmentos.
 - POST /api/admin/libros: registra libro borrador y devuelve carga_id.
 - PUT /api/admin/cargas/{carga_id}/partes/{n}: recepción idempotente con tope 413.
 - GET /api/admin/cargas/{carga_id}: consulta de partes recibidas para reanudar.
@@ -15,11 +17,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 
 from auth import validar_admin_key
-from db import get_db_async
-from models.libro import LibroIn
+from models.fragmento import FragmentoDB, FragmentoIn
+from models.libro import LibroAdminOut, LibroIn
 from models.carga import IniciarCargaOut, ParteCargaIn, EstadoCargaOut, FinalizarCargaIn
+from models.respuestas import FragmentoEditadoOut, LibroDetalleAdminOut
 from repositories.base import BookRepository
-from repositories.mongo import MongoBookRepository
+from routers.deps import get_repo
+from routers.presentadores import fragmento_out, libro_admin_out
 from services.fragmentador import fragmentar_texto
 from services.tagger import ManualTagger, ejecutar_tagueo_seguro
 
@@ -50,17 +54,103 @@ class AdminAPIRoute(APIRoute):
         return custom_handler
 
 
-def get_repo() -> BookRepository:
-    """Inyección de dependencias para el repositorio (sobreescribible en tests)."""
-    return MongoBookRepository(get_db_async())
-
-
 router = APIRouter(
     prefix="/api/admin",
     tags=["admin"],
     route_class=AdminAPIRoute,
     dependencies=[Depends(validar_admin_key)],                                                 
 )
+
+
+def _construir_campos_patch(fragmento: FragmentoDB, cambios: dict) -> dict:
+    """Aplica el merge de `tagueo` y fuerza `origen="manual"` si se envían tags."""
+    campos = dict(cambios)
+    tagueo_patch = campos.pop("tagueo", None)
+
+    if tagueo_patch is not None or "tags" in campos:
+        tagueo_actual = fragmento.tagueo.model_dump()
+        if tagueo_patch:
+            tagueo_actual.update(tagueo_patch)
+        if "tags" in campos:
+            tagueo_actual["origen"] = "manual"
+        campos["tagueo"] = tagueo_actual
+
+    return campos
+
+
+@router.get("/libros", response_model=list[LibroAdminOut])
+async def listar_libros_admin(
+    repo: BookRepository = Depends(get_repo),
+) -> list[LibroAdminOut]:
+    """Devuelve todos los libros (borradores y publicados) para el backoffice."""
+    libros = await repo.listar_libros()
+    return [libro_admin_out(libro) for libro in libros]
+
+
+@router.get("/libros/{slug}", response_model=LibroDetalleAdminOut)
+async def obtener_libro_admin(
+    slug: str,
+    repo: BookRepository = Depends(get_repo),
+) -> LibroDetalleAdminOut:
+    """Devuelve el libro y sus fragmentos ordenados por `orden`."""
+    libro = await repo.obtener_libro(slug)
+    if not libro:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Libro no encontrado.",
+        )
+
+    fragmentos = await repo.listar_fragmentos(slug)
+    return LibroDetalleAdminOut(
+        libro=libro_admin_out(libro),
+        fragmentos=fragmentos,
+    )
+
+
+@router.patch("/fragmentos/{fragmento_id}", response_model=FragmentoEditadoOut)
+async def actualizar_fragmento_admin(
+    fragmento_id: str,
+    cambios_in: FragmentoIn,
+    repo: BookRepository = Depends(get_repo),
+) -> FragmentoEditadoOut:
+    """Edita parcialmente un fragmento y versiona el corpus si corresponde."""
+    fragmento = await repo.obtener_fragmento(fragmento_id)
+    if fragmento is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Fragmento no encontrado.",
+        )
+
+    libro = await repo.obtener_libro(fragmento.libro_slug)
+    if libro is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Fragmento no encontrado.",
+        )
+
+    campos = _construir_campos_patch(
+        fragmento,
+        cambios_in.model_dump(exclude_unset=True),
+    )
+
+    cambio_real = await repo.actualizar_fragmento(fragmento_id, campos)
+
+    if cambio_real and libro.estado == "publicado":
+        version = await repo.incrementar_version()
+    else:
+        version = await repo.obtener_version()
+
+    fragmento_actualizado = await repo.obtener_fragmento(fragmento_id)
+    if fragmento_actualizado is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo releer el fragmento actualizado.",
+        )
+
+    return FragmentoEditadoOut(
+        fragmento=fragmento_out(fragmento_actualizado),
+        version=version,
+    )
 
 
 @router.post("/libros", response_model=IniciarCargaOut, status_code=status.HTTP_201_CREATED)

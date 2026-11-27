@@ -36,7 +36,8 @@ from agent import Agent
 from repository import FundacionRepository
 from repositories.mongo import MongoBookRepository
 from services.tagger import ManualTagger
-from routers.admin import router as admin_router, get_repo
+from routers.admin import router as admin_router
+from routers.deps import get_repo
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("mcp-backend")

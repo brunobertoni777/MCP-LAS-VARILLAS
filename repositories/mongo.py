@@ -7,9 +7,10 @@ Satisface el protocolo BookRepository.
 from typing import Any
 from datetime import datetime, timezone
 import re
-from pymongo import ReturnDocument, ASCENDING
+from pymongo import ReturnDocument, ASCENDING, DESCENDING
 from models.libro import LibroIn, LibroDB, LibroOut
 from models.fragmento import FragmentoDB, FragmentoOut
+from repositories.comun import normalizar_cambios_fragmento
 from services.tagger import normalizar_tags
 
 
@@ -18,6 +19,30 @@ def _generar_slug(titulo: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", s)
     s = s.strip("-")
     return s or "libro"
+
+
+def _documento_a_libro(doc: dict) -> LibroDB:
+    """Convierte un documento Mongo en LibroDB normalizando `_id` a str."""
+    datos = dict(doc)
+    datos["_id"] = str(datos["_id"])
+    datos.pop("id", None)
+    return LibroDB.model_validate(datos)
+
+
+def _a_libro_out(libro: LibroDB) -> LibroOut:
+    """Convierte el documento interno en su representación pública."""
+    return LibroOut(
+        _id=libro.id,
+        slug=libro.slug,
+        titulo=libro.titulo,
+        autor=libro.autor,
+        anio=libro.anio,
+        fuente_tipo=libro.fuente_tipo,
+        estado=libro.estado,
+        resumen=libro.resumen,
+        temas=libro.temas,
+        creado=libro.creado,
+    )
 
 
 class MongoBookRepository:
@@ -52,20 +77,24 @@ class MongoBookRepository:
         )
 
     # ── Libros ─────────────────────────────────────────────────────────────
-    async def listar_libros_publicados(self) -> list[LibroOut]:
-        cursor = self.libros.find({"estado": "publicado"})
+    async def listar_libros(self, estado: str | None = None) -> list[LibroDB]:
+        consulta = {} if estado is None else {"estado": estado}
+        cursor = self.libros.find(consulta).sort(
+            [("creado", DESCENDING), ("slug", ASCENDING)]
+        )
         libros = []
         async for doc in cursor:
-            doc["id"] = str(doc["_id"])
-            libros.append(LibroOut.model_validate(doc))
+            libros.append(_documento_a_libro(doc))
         return libros
+
+    async def listar_libros_publicados(self) -> list[LibroOut]:
+        return [_a_libro_out(libro) for libro in await self.listar_libros("publicado")]
 
     async def obtener_libro(self, slug: str) -> LibroDB | None:
         doc = await self.libros.find_one({"slug": slug})
         if not doc:
             return None
-        doc["id"] = str(doc["_id"])
-        return LibroDB.model_validate(doc)
+        return _documento_a_libro(doc)
 
     async def crear_libro(self, libro: LibroIn) -> str:
         slug = libro.slug or _generar_slug(libro.titulo)
@@ -119,6 +148,14 @@ class MongoBookRepository:
                 data,
                 upsert=True,
             )
+
+    async def actualizar_fragmento(self, id: str, campos: dict) -> bool:
+        if not campos:
+            return False
+
+        cambios = normalizar_cambios_fragmento(campos)
+        res = await self.fragmentos.update_one({"id": id}, {"$set": cambios})
+        return res.matched_count > 0 and res.modified_count > 0
 
     async def eliminar_fragmentos(self, libro_slug: str) -> int:
         res = await self.fragmentos.delete_many({"libro_slug": libro_slug})
@@ -188,5 +225,4 @@ class MongoBookRepository:
         doc = await self.libros.find_one({"hash_texto": hash_sha256})
         if not doc:
             return None
-        doc["id"] = str(doc["_id"])
-        return LibroDB.model_validate(doc)
+        return _documento_a_libro(doc)
