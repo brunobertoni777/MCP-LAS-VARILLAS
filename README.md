@@ -49,3 +49,40 @@ Ollama con esa herramienta y sirve la interfaz (`index.html`) por WebSocket.
 - "¿Qué dice el Centro de Estudios Parada KM 81?" → 1900
 - "¿Cuándo llegó el tren?" → 1904
 - "Dame un resumen de las tres teorías."
+
+---
+
+## Backoffice de carga y publicación (puerto 5174)
+
+El backoffice permite cargar un `.txt` por partes, reanudar la carga, revisar
+y editar fragmentos (título, tags, metadata y estado de revisión) y publicar,
+despublicar o eliminar libros usando la API administrativa.
+
+Requisitos:
+
+- MongoDB accesible en `MONGODB_URL` (por ejemplo `mongodb://localhost:27017`).
+- Backend corriendo en `http://127.0.0.1:8000`.
+- `ADMIN_KEY` configurada en `.env` (el backoffice la pide en pantalla y la
+  guarda solo en `sessionStorage`).
+
+```bash
+npm --prefix backoffice install
+npm --prefix backoffice run dev
+# http://localhost:5174
+```
+
+Variables del backoffice (`backoffice/.env.example`):
+
+| Variable | Valor de ejemplo |
+|---|---|
+| `VITE_API_URL` | `http://127.0.0.1:8000` |
+
+Comandos útiles:
+
+```bash
+npm --prefix backoffice test        # node --test, sin red ni Mongo
+npm --prefix backoffice run build   # compila a backoffice/dist/
+```
+
+El detalle de criterios, evidencia y limitaciones está en
+`specs/04-backoffice/verificacion.md`.

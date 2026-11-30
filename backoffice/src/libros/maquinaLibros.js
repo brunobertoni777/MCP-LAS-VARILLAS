@@ -14,6 +14,10 @@ export const estadoInicialLibros = {
   codigo: null,
   abriendo: null, // slug que se está abriendo (evita el doble clic)
   seleccion: null, // { slug, libro, fragmentos, cantidadFragmentos }
+  mutando: null, // { accion, slug } mientras hay una mutación en curso
+  errorAccion: null, // error de publicar/despublicar/eliminar (no borra la lista)
+  codigoAccion: null,
+  aviso: null, // confirmación visible de la última mutación exitosa
 };
 
 /**
@@ -74,6 +78,33 @@ export function reductorLibros(estado, evento) {
         },
       };
     }
+
+    case "MUTANDO":
+      return {
+        ...estado,
+        mutando: { accion: evento.accion, slug: evento.slug },
+        errorAccion: null,
+        codigoAccion: null,
+        aviso: null,
+      };
+
+    case "MUTACION_OK":
+      return {
+        ...estado,
+        mutando: null,
+        errorAccion: null,
+        codigoAccion: null,
+        aviso: evento.mensaje ?? "La operación se completó.",
+      };
+
+    case "MUTACION_ERROR":
+      return {
+        ...estado,
+        mutando: null,
+        errorAccion: evento.mensaje ?? "Ocurrió un error inesperado.",
+        codigoAccion: evento.codigo ?? null,
+        aviso: null,
+      };
 
     default:
       return estado;

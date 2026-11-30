@@ -54,7 +54,11 @@ export function crearControladorRevision({ api, despachar, obtenerEstado }) {
         fragmento,
         version: respuesta?.version,
       });
-      return { etapa: "guardado", version: respuesta?.version };
+      return {
+        etapa: "guardado",
+        version: respuesta?.version,
+        fragmento,
+      };
     } catch (error) {
       const mensaje = error?.message ?? "Ocurrió un error inesperado.";
       despachar({ tipo: "ERROR_GUARDADO", mensaje });

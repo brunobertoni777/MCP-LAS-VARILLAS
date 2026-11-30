@@ -2,7 +2,7 @@
 # Taller MCP 3 · Las Varillas Digital
 
 **Derivado de:** `specs/04-backoffice/spec.md` y `specs/04-backoffice/plan.md`
-**Estado:** EN CURSO — T1–T8 completadas
+**Estado:** EN CURSO — T1–T10 completadas; T11 en curso (recorrido manual pendiente de MongoDB)
 
 > Convención de estado: `[ ]` pendiente · `[~]` en curso · `[x]` hecho · `[!]` bloqueado
 >
@@ -302,9 +302,9 @@ T1 es imprescindible para todo. T2 (API) y T5 (máquina de estados) pueden hacer
 
 ## T9 — Pantalla "Revisión": edición de fragmentos (C3)
 
-**Estado:** `[~]` — lógica en verde; faltan las pantallas y componentes visuales
+**Estado:** `[x]`
 **Cubre:** C3
-**Archivos:** `backoffice/src/revision/maquinaRevision.js`, `backoffice/src/revision/controladorRevision.js`, `backoffice/src/pantallas/PantallaRevision.jsx`, `backoffice/src/componentes/EditorTags.jsx`, `backoffice/src/componentes/EditorMetadata.jsx`, `backoffice/test/revision.test.js`
+**Archivos:** `backoffice/src/revision/maquinaRevision.js`, `backoffice/src/revision/controladorRevision.js`, `backoffice/src/revision/metadata.js`, `backoffice/src/revision/useEditorFragmento.js`, `backoffice/src/pantallas/PantallaRevision.jsx`, `backoffice/src/componentes/EditorTags.jsx`, `backoffice/src/componentes/EditorMetadata.jsx`, `backoffice/test/revision.test.js`
 
 ### Rojo
 
@@ -321,78 +321,78 @@ T1 es imprescindible para todo. T2 (API) y T5 (máquina de estados) pueden hacer
 ### Verde
 
 - [x] Crear `src/revision/maquinaRevision.js` (estado puro, `construirPatch`, `etiquetaRevision`, `parsearValorJson`) y `src/revision/controladorRevision.js` (acciones y guardado con PATCH mínimo).
-- [ ] Crear `EditorTags.jsx` (agregar/quitar) y `EditorMetadata.jsx` (pares clave/valor con validación de JSON).
-- [ ] Crear `PantallaRevision.jsx`: detalle por `orden`, texto como texto plano, guardado por fragmento, marca sugerido/revisado.
-- [x] Ejecutar `npm --prefix backoffice test` hasta verde (lógica de T9; la suite quedó en 86/86).
+- [x] Crear `EditorTags.jsx` (agregar/quitar) y `EditorMetadata.jsx` (pares clave/valor con validación de JSON).
+- [x] Crear `PantallaRevision.jsx`: detalle por `orden`, texto como texto plano, guardado por fragmento, marca sugerido/revisado.
+- [x] Ejecutar `npm --prefix backoffice test` hasta verde (lógica de T9; la suite quedó en 97/97).
 
 ### Refactor
 
-- [ ] Confirmar que no hay `dangerouslySetInnerHTML` en `src/` (grep).
-- [ ] Revisar que un guardado en curso no permita doble envío.
+- [x] Confirmar que no hay `dangerouslySetInnerHTML` en `src/` (grep).
+- [x] Revisar que un guardado en curso no permita doble envío.
 
 ### Criterio de aceptación
 
-- [ ] Editar título, tags y metadata se guarda y se distingue sugerido de revisado (C3).
+- [x] Editar título, tags y metadata se guarda y se distingue sugerido de revisado (C3).
 
 ---
 
 ## T10 — Publicar, despublicar y eliminar (C4)
 
-**Estado:** `[ ]`
+**Estado:** `[x]`
 **Cubre:** C4
-**Archivos:** `backoffice/src/pantallas/PantallaPublicar.jsx`, `backoffice/src/pantallas/PantallaLibros.jsx`, `backoffice/test/accionesLibro.test.js`
+**Archivos:** `backoffice/src/pantallas/PantallaPublicar.jsx`, `backoffice/src/pantallas/PantallaLibros.jsx`, `backoffice/src/libros/accionesLibro.js`, `backoffice/test/accionesLibro.test.js`
 
 ### Rojo
 
-- [ ] Crear `backoffice/test/accionesLibro.test.js` con API falsa:
+- [x] Crear `backoffice/test/accionesLibro.test.js` con API falsa:
   - publicar llama `publicar(slug)` y refresca la lista;
   - despublicar llama `despublicar(slug)` y refresca;
   - eliminar llama `eliminar(slug)` solo tras confirmar; cancelar no llama a la API;
   - `409` y `404` muestran el motivo y no alteran la lista;
   - la confirmación de eliminación menciona que se borran los fragmentos.
-- [ ] Ejecutar `npm --prefix backoffice test` y confirmar el rojo.
+- [x] Ejecutar `npm --prefix backoffice test` y confirmar el rojo.
 
 ### Verde
 
-- [ ] Crear `PantallaPublicar.jsx` (confirmación + resumen del libro en modo lectura, con la limitación documentada: no hay endpoint para editar el resumen después de crear).
-- [ ] Conectar publicar/despublicar/eliminar en `PantallaLibros` con confirmación explícita.
-- [ ] Ejecutar `npm --prefix backoffice test` hasta verde.
+- [x] Crear `PantallaPublicar.jsx` (confirmación + resumen del libro en modo lectura, con la limitación documentada: no hay endpoint para editar el resumen después de crear).
+- [x] Conectar publicar/despublicar/eliminar en `PantallaLibros` con confirmación explícita.
+- [x] Ejecutar `npm --prefix backoffice test` hasta verde.
 
 ### Refactor
 
-- [ ] Deshabilitar acciones mientras hay una petición en curso.
-- [ ] Refrescar siempre desde el servidor (`listarLibros`) después de una mutación exitosa.
+- [x] Deshabilitar acciones mientras hay una petición en curso.
+- [x] Refrescar siempre desde el servidor (`listarLibros`) después de una mutación exitosa.
 
 ### Criterio de aceptación
 
-- [ ] Publicar, despublicar y eliminar funcionan y eliminar pide confirmación (C4).
+- [x] Publicar, despublicar y eliminar funcionan y eliminar pide confirmación (C4).
 
 ---
 
 ## T11 — Verificación C1–C5, build y cierre documental
 
-**Estado:** `[ ]`
+**Estado:** `[~]` — documentación, tests y build listos; recorrido manual bloqueado por falta de MongoDB en el entorno
 **Cubre:** C1, C2, C3, C4, C5
 **Archivos:** `specs/04-backoffice/verificacion.md`, `README.md`
 
 ### Rojo
 
-- [ ] Escribir `specs/04-backoffice/verificacion.md` con una fila por criterio y estado `Sin verificar`; sin evidencia no se sube el estado.
+- [x] Escribir `specs/04-backoffice/verificacion.md` con una fila por criterio y estado `Sin verificar`; sin evidencia no se sube el estado.
 
 ### Verde
 
-- [ ] Ejecutar `npm --prefix backoffice test` y registrar cantidad de tests y resultado.
-- [ ] Ejecutar `npm --prefix backoffice run build` y registrar que compila.
-- [ ] Ejecutar la matriz manual C1–C5 del `plan.md` con backend y Mongo reales y anotar evidencia (`pantalla`, `captura`, `salida`).
-- [ ] Verificar con grep que no hay secretos, `localStorage` ni `dangerouslySetInnerHTML` en `backoffice/src/`.
-- [ ] Completar la tabla de verificación con `Cumple` / `Parcial` / `Falta` / `Sin verificar` y notas.
+- [x] Ejecutar `npm --prefix backoffice test` y registrar cantidad de tests y resultado (97/97).
+- [x] Ejecutar `npm --prefix backoffice run build` y registrar que compila.
+- [ ] Ejecutar la matriz manual C1–C5 del `plan.md` con backend y Mongo reales y anotar evidencia (`pantalla`, `captura`, `salida`). **Bloqueado:** no hay MongoDB en `127.0.0.1:27017` ni `mongod`/Docker instalados en esta sesión.
+- [x] Verificar con grep que no hay secretos, `localStorage` ni `dangerouslySetInnerHTML` en `backoffice/src/`.
+- [x] Completar la tabla de verificación con `Cumple` / `Parcial` / `Falta` / `Sin verificar` y notas (manual queda `Sin verificar`).
 
 ### Refactor
 
-- [ ] Actualizar `README.md` con el arranque del backoffice (`npm --prefix backoffice install`, `run dev`, puerto 5174, `VITE_API_URL`).
-- [ ] Proponer (sin aplicar) las decisiones no obvias para `CLAUDE.md`: alias compartido, token en `sessionStorage`, navegación sin router, N+1 de fragmentos y falta de endpoint para editar el resumen.
+- [x] Actualizar `README.md` con el arranque del backoffice (`npm --prefix backoffice install`, `run dev`, puerto 5174, `VITE_API_URL`).
+- [x] Proponer (sin aplicar) las decisiones no obvias para `CLAUDE.md`: alias compartido, token en `sessionStorage`, navegación sin router, N+1 de fragmentos y falta de endpoint para editar el resumen.
 
 ### Criterio de aceptación
 
-- [ ] C1–C5 tienen estado con evidencia; la app compila y todas las suites están en verde.
-- [ ] No se modificó `frontend/`, el backend, `server.py` ni `CLAUDE.md`.
+- [ ] C1–C5 tienen estado con evidencia; la app compila y todas las suites están en verde. **Pendiente:** solo falta el recorrido manual con Mongo real; la evidencia lógica y el build ya están registrados.
+- [x] No se modificó `frontend/`, el backend, `server.py` ni `CLAUDE.md`.

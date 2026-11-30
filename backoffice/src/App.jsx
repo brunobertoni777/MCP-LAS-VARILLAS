@@ -14,6 +14,7 @@ import { useCargaLibro } from "./hooks/useCargaLibro.js";
 import PantallaClave from "./pantallas/PantallaClave.jsx";
 import PantallaLibros from "./pantallas/PantallaLibros.jsx";
 import PantallaNuevoLibro from "./pantallas/PantallaNuevoLibro.jsx";
+import PantallaRevision from "./pantallas/PantallaRevision.jsx";
 import { guardarClave, leerClave, olvidarClave } from "./token/proveedorToken.js";
 
 const api = crearClienteApi({ obtenerClave: leerClave });
@@ -61,12 +62,11 @@ function Backoffice({ alOlvidarClave }) {
             Olvidar clave
           </button>
         </nav>
-        <section aria-labelledby="revision-titulo">
-          <h2 id="revision-titulo">Revisión</h2>
-          <p>
-            Libro <code>{seleccion}</code>. Pantalla de edición pendiente (T9).
-          </p>
-        </section>
+        <PantallaRevision
+          api={api}
+          slug={seleccion}
+          alVolverAClave={alOlvidarClave}
+        />
       </>
     );
   }

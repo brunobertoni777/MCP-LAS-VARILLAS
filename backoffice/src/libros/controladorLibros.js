@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useReducer, useRef } from "react";
 
 import { estadoInicialLibros, reductorLibros } from "./maquinaLibros.js";
+import { crearAccionesLibro } from "./accionesLibro.js";
 
 /**
  * @param {{
@@ -95,7 +96,7 @@ export function crearControladorLibros({
  *   alAbrirLibro?: (slug: string) => void,
  * }} opciones
  */
-export function useLibros({ api, alVolverAClave, alAbrirLibro }) {
+export function useLibros({ api, alVolverAClave, alAbrirLibro, confirmar }) {
   const [estado, despachar] = useReducer(reductorLibros, estadoInicialLibros);
   const estadoRef = useRef(estado);
   estadoRef.current = estado;
@@ -112,11 +113,24 @@ export function useLibros({ api, alVolverAClave, alAbrirLibro }) {
     [api, alVolverAClave, alAbrirLibro],
   );
 
+  const acciones = useMemo(
+    () =>
+      crearAccionesLibro({
+        api,
+        despachar,
+        obtenerEstado: () => estadoRef.current,
+        recargar: () => controlador.cargar(),
+        alVolverAClave,
+        confirmar,
+      }),
+    [api, controlador, alVolverAClave, confirmar],
+  );
+
   useEffect(() => {
     controlador.cargar();
     // Solo al montar: recargar es una acción explícita del operador.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controlador]);
 
-  return { estado, ...controlador };
+  return { estado, ...controlador, acciones };
 }

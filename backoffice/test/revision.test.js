@@ -16,6 +16,7 @@ import {
   parsearValorJson,
 } from "../src/revision/maquinaRevision.js";
 import { crearControladorRevision } from "../src/revision/controladorRevision.js";
+import { metadataAPares, paresAMetadata } from "../src/revision/metadata.js";
 import { ErrorAPI } from "../src/api/errorApi.js";
 
 const FRAGMENTO = {
@@ -185,6 +186,41 @@ test("T9: no se permite un segundo guardado mientras hay uno en curso", async ()
 
   resolver();
   await primero;
+});
+
+test("T9: metadataAPares y paresAMetadata conservan tipos y validan claves", () => {
+  const pares = metadataAPares({ fuente: "acta", pagina: 3, tomo: { n: 2 } });
+  assert.deepEqual(pares, [
+    { clave: "fuente", valor: "acta" },
+    { clave: "pagina", valor: "3" },
+    { clave: "tomo", valor: '{"n":2}' },
+  ]);
+
+  assert.deepEqual(paresAMetadata(pares), {
+    fuente: "acta",
+    pagina: 3,
+    tomo: { n: 2 },
+  });
+
+  // Las claves vacías se ignoran y las repetidas son un error en español.
+  assert.deepEqual(
+    paresAMetadata([
+      { clave: " ", valor: "x" },
+      { clave: "ok", valor: "texto libre" },
+    ]),
+    { ok: "texto libre" },
+  );
+
+  assert.throws(
+    () =>
+      paresAMetadata([
+        { clave: "a", valor: "1" },
+        { clave: "a", valor: "2" },
+      ]),
+    /repetida/i,
+  );
+
+  assert.deepEqual(metadataAPares(null), []);
 });
 
 test("T9: construirPatch ignora campos sin cambios y parsearValorJson valida JSON", () => {
