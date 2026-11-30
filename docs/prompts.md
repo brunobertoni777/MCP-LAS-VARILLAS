@@ -640,3 +640,454 @@ T10 `[x]`. Spec 03 (T1–T10) `[x]`; `verificacion.md` C1–C15 con
 - `CLAUDE.md` (decisiones no obvias Parte 03)
 - `specs/03-endpoints-backend/tasks.md` (T10 `[x]`, checklist, cierre)
 - `docs/prompts.md` (esta sesión)
+
+---
+
+## Sesión 13 — 2026-11-27
+
+### Prompt
+
+> Contexto: lee `CLAUDE.md` y `specs/04-backoffice/{spec,plan,tasks}.md`.
+> Tarea: implementar SOLO T1 de tasks.md (capa de acceso a la API del
+> backoffice). Paso 1: 5 puntos y esperar confirmación. Paso 2: tests primero
+> (`node --test`, sin navegador, con `fetch` simulado) y mostrar el rojo.
+> Paso 3: implementar lo mínimo. Restricciones: sin dependencias nuevas salvo
+> las que el plan ya declara; el token nunca va en el código ni en logs; no
+> tocar el backend. Al terminar: salida de tests, actualizar `tasks.md` y
+> `docs/prompts.md` sin marcar nada no ejecutado, y listar archivos cambiados.
+
+### Trabajo realizado
+
+**Aclaración de alcance:** en `tasks.md`, T1 es el andamiaje y T2 es la capa de
+API. El docente confirmó ejecutar **T1 + T2 juntas** (la capa de API no se
+puede compilar ni probar sin el proyecto).
+
+**T1 — Andamiaje (rojo → verde):**
+
+1. Creados `backoffice/package.json` (`type: module`; scripts `dev`, `build`,
+   `preview`, `test` con `node --test`) y `backoffice/.env.example`
+   (`VITE_API_URL`, sin secretos).
+2. Rojo: `npm --prefix backoffice test` → falla `andamiaje.test.js`
+   (`ENOENT vite.config.js`) y `api.test.js` (`Cannot find module
+   ../src/api/cliente.js`).
+3. Verde: `vite.config.js` con `port: 5174`, `strictPort: true`,
+   `fs.allow: [".."]` y alias `@compartido` → `../frontend/src`;
+   `index.html`, `src/main.jsx`, `src/App.jsx` mínimo. El test reutiliza
+   `frontend/src/utils/dividirTexto.js` sin copiarlo (250.000+ chars, `join`
+   exacto).
+4. Refactor/verificación: `npm install` (66 paquetes, deps ya declaradas en el
+   plan), `npm run build` (26 módulos, 143.89 kB) y `npm run dev` → HTTP 200 en
+   `http://localhost:5174`; un segundo `dev` con el puerto ocupado sale con
+   código 1 por `strictPort`. Puerto liberado al terminar. `frontend/` sin
+   cambios.
+
+**T2 — Capa de acceso a la API (rojo → verde):**
+
+1. Rojo: `backoffice/test/api.test.js` con `fetch` simulado; falla por
+   `Cannot find module ../src/api/cliente.js`.
+2. Verde: `src/config.js` (`API_URL` desde `VITE_API_URL` con fallback,
+   `LIMITE_PARTE = 100_000`), `src/api/errorApi.js` (`ErrorAPI` + mensajes por
+   código 0/401/404/409/413/422/500) y `src/api/cliente.js`
+   (`crearClienteApi({ fetchImpl, obtenerClave, baseUrl })`) con los 10 métodos
+   y las rutas exactas de la spec 03, incluida
+   `PATCH /api/admin/fragmentos/{fragmento_id}`.
+3. Seguridad: sin clave no se llama a `fetch` y se lanza `ErrorAPI` 401; la
+   clave viaja solo en `X-Admin-Key` y nunca aparece en mensajes/stack; sin
+   `console.*` en `src/`; `GET`/`DELETE` sin cuerpo no envían `Content-Type`.
+4. Refactor: grep sin `localStorage`, `dangerouslySetInnerHTML` ni `console.*`
+   en `backoffice/src/`; `fetch` solo dentro de `src/api/cliente.js`.
+
+### Resultado
+
+`npm --prefix backoffice test` → **22 passed, 0 fail** (301 ms):
+2 de T1 (andamiaje/alias) y 20 de T2 (10 rutas, cabecera, clave ausente,
+JSON, 204, códigos de error, red, fuga de clave, escapado de parámetros).
+`npm --prefix backoffice run build` → OK. `npm --prefix backoffice run dev` →
+HTTP 200 en 5174; segundo arranque con puerto ocupado → exit 1 (`strictPort`).
+
+**Artefactos creados/modificados:**
+
+- `backoffice/package.json` (nuevo) y `backoffice/package-lock.json` (nuevo)
+- `backoffice/vite.config.js` (nuevo)
+- `backoffice/index.html`, `backoffice/src/main.jsx`, `backoffice/src/App.jsx` (nuevos)
+- `backoffice/.env.example` (nuevo)
+- `backoffice/src/config.js`, `backoffice/src/api/errorApi.js`, `backoffice/src/api/cliente.js` (nuevos)
+- `backoffice/test/andamiaje.test.js`, `backoffice/test/api.test.js` (nuevos)
+- `specs/04-backoffice/tasks.md` (T1/T2 `[x]`, estado en curso, script real)
+- `docs/prompts.md` (esta sesión)
+
+No se tocó el backend, `frontend/`, `server.py` ni `CLAUDE.md`; no se agregaron
+secretos ni dependencias fuera de las declaradas en `plan.md`.
+
+---
+
+## Sesión 14 — 2026-11-27
+
+### Prompt
+
+> avanza con t3
+
+### Trabajo realizado
+
+**T3 — Clave de administración (`sessionStorage`) y pantalla de acceso (rojo → verde):**
+
+1. **Rojo:** creado `backoffice/test/token.test.js` (5 tests, sin navegador ni
+   red) con un `sessionStorage` falso inyectado. Falla por
+   `Cannot find module ../src/token/proveedorToken.js`.
+2. **Verde:** creado `src/token/proveedorToken.js` con
+   `crearProveedorToken({ almacen })` (inyectable) y funciones
+   `guardarClave` / `leerClave` / `olvidarClave`; singleton por defecto que
+   resuelve `sessionStorage` en cada llamada. Nunca `localStorage`, nunca
+   logs; clave vacía no se guarda.
+3. **Pantalla de acceso:** `src/pantallas/PantallaClave.jsx` (campo
+   `type="password"`, etiqueta, botón, `role="alert"` para el error y estado
+   "Verificando…").
+4. **Guardia en `App.jsx`:** si no hay clave, muestra `PantallaClave`; al
+   ingresarla la valida con `GET /api/admin/libros` usando la clave recién
+   guardada. `401` → olvida la clave y muestra "La clave no es válida.";
+   error de red → mensaje de conexión sin borrar la clave. Con clave válida,
+   botón "Olvidar clave".
+5. **Seguridad:** grep en `backoffice/src/` sin `localStorage` en el código, sin
+   `dangerouslySetInnerHTML` y sin `console.*` (la única mención de
+   `localStorage` es un comentario que lo prohíbe). Vite solo expone
+   `VITE_API_URL`; `ADMIN_KEY` es del backend y no puede entrar al bundle.
+
+### Resultado
+
+`npm --prefix backoffice test` → **27 passed, 0 fail** (349 ms): 22 previos
+(T1–T2) + 5 de T3. `npm --prefix backoffice run build` → OK (28 módulos,
+147.82 kB). La validación real de C5 con backend y Mongo queda para el
+recorrido manual de T11.
+
+**Artefactos creados/modificados:**
+
+- `backoffice/src/token/proveedorToken.js` (nuevo)
+- `backoffice/src/pantallas/PantallaClave.jsx` (nuevo)
+- `backoffice/src/App.jsx` (guardia de clave + validación 401)
+- `backoffice/test/token.test.js` (nuevo, 5 tests)
+- `specs/04-backoffice/tasks.md` (T3 `[x]`, estado T1–T3)
+- `docs/prompts.md` (esta sesión)
+
+No se tocó el backend, `frontend/`, `server.py` ni `CLAUDE.md`; sin
+dependencias nuevas ni secretos.
+
+---
+
+## Sesión 15 — 2026-11-27
+
+### Prompt
+
+> segui
+
+### Trabajo realizado
+
+**T4 — Análisis del archivo `.txt` y vista previa (C1) (rojo → verde):**
+
+1. **Rojo:** creado `backoffice/test/archivo.test.js` (7 tests, sin navegador:
+   nombre, bytes UTF-8, tamaño legible, partes, BOM/`�`, extensión, vacío,
+   KB/MB, casos límite). Falla por `Cannot find module
+   ../src/carga/archivo.js`.
+2. **Verde:** creado `src/carga/archivo.js`:
+   - `analizarArchivo({ nombre, texto })` valida extensión `.txt` (también
+     `.TXT`), rechaza vacío/solo espacios/solo BOM y devuelve `nombre`, `bytes`
+     (`TextEncoder`, UTF-8), `tamanoLegible`, `totalPartes`, `partes` y
+     `avisoCodificacion` (BOM o `\uFFFD`);
+   - `formatearBytes` (B/KB/MB) y `ErrorArchivo` con mensajes en español;
+   - la división se delega en `frontend/src/utils/dividirTexto.js`
+     (importación relativa, sin copia) con `LIMITE_PARTE = 100_000`.
+3. **Componente:** `src/componentes/VistaPreviaArchivo.jsx` (presentacional:
+   nombre, tamaño, partes y aviso con `role="alert"`). Se conectará a la
+   pantalla en T7; su sintaxis JSX se validó con `transformWithEsbuild`.
+4. **Refactor:** `archivo.js` no toca `File`/`FileReader`/DOM; casos límite de
+   un carácter y texto sin saltos cubiertos por test.
+
+### Resultado
+
+`npm --prefix backoffice test` → **35 passed, 0 fail** (541 ms): 27 previos +
+8 de T4. `npm --prefix backoffice run build` → OK (147.82 kB). JSX del
+componente compila (`JSX OK 955 bytes`).
+
+**Artefactos creados/modificados:**
+
+- `backoffice/src/carga/archivo.js` (nuevo)
+- `backoffice/src/componentes/VistaPreviaArchivo.jsx` (nuevo)
+- `backoffice/test/archivo.test.js` (nuevo, 7 tests)
+- `specs/04-backoffice/tasks.md` (T4 `[x]`, estado T1–T4)
+- `docs/prompts.md` (esta sesión)
+
+No se tocó el backend, `frontend/`, `server.py` ni `CLAUDE.md`; sin
+dependencias nuevas ni secretos.
+
+---
+
+## Sesión 16 — 2026-11-27
+
+### Prompt
+
+> segui
+
+### Trabajo realizado
+
+**T5 — Máquina de estados de la carga (reducer puro) (rojo → verde):**
+
+1. **Rojo:** creado `backoffice/test/maquinaCarga.test.js` (14 tests, sin React,
+   sin red y sin DOM). Falla por `Cannot find module
+   ../src/carga/maquinaCarga.js`.
+2. **Verde:** creado `src/carga/maquinaCarga.js`:
+   - `estadoInicial` (`etapa: "inactivo"`, sin archivo/libro, partes en cero);
+   - `reductorCarga(estado, evento)` con las transiciones `ARCHIVO_ANALIZADO` →
+     `INICIAR` (`creando`) → `LIBRO_CREADO` (`enviando`) →
+     `PARTE_ENVIADA`/`PARTE_FALLIDA` → `ENVIO_PAUSADO` → `REANUDAR` →
+     `FINALIZANDO` → `COMPLETADO`, más `ERROR`;
+   - `PARTE_ENVIADA` es idempotente (no duplica ni decrece), valida el rango y
+     limpia los intentos/fallo de esa parte;
+   - `PARTE_FALLIDA` acumula `intentosPorParte` y `fallidas` sin duplicar;
+   - `FINALIZANDO` solo pasa si `enviadas === total` y `total > 0`;
+   - `COMPLETADO` solo desde `finalizando`; después de completado ningún evento
+     cambia el estado;
+   - derivados `porcentaje(estado)` y `partesPendientes(estado)`;
+   - el reducer nunca muta el estado anterior.
+3. **Refactor:** verificado que no importa React, `fetch` ni APIs del navegador;
+   helpers puros exportados para T6/T7.
+
+### Resultado
+
+`npm --prefix backoffice test` → **49 passed, 0 fail** (531 ms). `npm --prefix
+backoffice run build` → OK (147.82 kB).
+
+**Artefactos creados/modificados:**
+
+- `backoffice/src/carga/maquinaCarga.js` (nuevo)
+- `backoffice/test/maquinaCarga.test.js` (nuevo, 14 tests)
+- `specs/04-backoffice/tasks.md` (T5 `[x]`, estado T1–T5)
+- `docs/prompts.md` (esta sesión)
+
+No se tocó el backend, `frontend/`, `server.py` ni `CLAUDE.md`; sin
+dependencias nuevas ni secretos.
+
+---
+
+## Sesión 17 — 2026-11-27
+
+### Prompt
+
+> segui
+
+### Trabajo realizado
+
+**T6 — Orquestador de carga (reintento, reanudación y finalización) (rojo → verde):**
+
+1. **Rojo:** creado `backoffice/test/ejecutarCarga.test.js` (9 tests, sin
+   navegador, sin red y sin Mongo) con dobles de `api`, `dividir`,
+   `calcularHash` y `esperar`. Falla por `Cannot find module
+   ../src/carga/ejecutarCarga.js`.
+2. **Verde:** creado `src/carga/hash.js`:
+   - `calcularHashSha256(texto)` con `globalThis.crypto.subtle.digest`
+     (Web Crypto, también disponible en Node), salida hexadecimal de 64
+     caracteres; verificada contra los vectores `"abc"` y `""`.
+3. **Verde:** creado `src/carga/ejecutarCarga.js`:
+   - `ejecutarCarga({ api, texto, metadatos, dividir, calcularHash, esperar,
+     maxIntentos = 3, alProgreso })`, sin `sessionStorage`, sin estado global y
+     sin DOM;
+   - orden: dividir → `crearLibro` → `estadoCarga` → partes faltantes →
+     hash del texto completo → `finalizarCarga(cargaId, hash)`;
+   - reanudación: respeta `partes_recibidas` y solo reenvía las pendientes;
+   - reintentos solo para red (estado 0) y 5xx, con esperas 500/1000/2000 ms y
+     `maxIntentos = 3`; `400/401/403/404/409/413/422` pausan de inmediato;
+   - `413`, agotar intentos o fallo no transitorio → `{ etapa: "pausado", libro,
+     parte, mensaje }` sin finalizar;
+   - fallo al crear el libro → `{ etapa: "error", mensaje }` sin reintento;
+   - progreso emitido al inicio (partes ya recibidas) y después de cada parte
+     (`enviadas`, `total`, `porcentaje`);
+   - `esperar` es inyectable; en producción usa `setTimeout`.
+4. **Refactor:** verificado que `ejecutarCarga.js` no toca `sessionStorage` ni
+   el DOM; `fetch` sigue confinado en `src/api/cliente.js`.
+
+### Resultado
+
+`npm --prefix backoffice test` → **58 passed, 0 fail** (595 ms): 49 previos +
+9 de T6. `npm --prefix backoffice run build` → OK (147.82 kB).
+
+**Artefactos creados/modificados:**
+
+- `backoffice/src/carga/hash.js` (nuevo)
+- `backoffice/src/carga/ejecutarCarga.js` (nuevo)
+- `backoffice/test/ejecutarCarga.test.js` (nuevo, 9 tests)
+- `specs/04-backoffice/tasks.md` (T6 `[x]`, estado T1–T6)
+- `docs/prompts.md` (esta sesión)
+
+No se tocó el backend, `frontend/`, `server.py` ni `CLAUDE.md`; sin
+dependencias nuevas ni secretos.
+
+---
+
+## Sesión 18 — 2026-11-27
+
+### Prompt
+
+> sigue
+
+### Trabajo realizado
+
+**T7 — Hook `useCargaLibro` y pantalla "Nuevo libro" (rojo → verde):**
+
+1. **Rojo:** creado `backoffice/test/useCargaLibro.test.js` (8 tests, sin React
+   ni navegador) con `api`, `analizar` y almacén falsos. Falla por
+   `Cannot find module ../src/hooks/useCargaLibro.js`.
+2. **Verde — controlador puro:** `crearControladorCarga({ api, despachar,
+   obtenerEtapa, analizar, ejecutar, guardarCarga, leerCarga, olvidarCarga,
+   dividir, calcularHash, esperar })` con acciones:
+   - `analizarArchivo` → `ARCHIVO_ANALIZADO` (o `ERROR`) y sin llamadas a red;
+   - `iniciar` → guarda contra doble envío (`creando`/`enviando`/`finalizando`),
+     `INICIAR` → orquestador → `LIBRO_CREADO`/`PARTE_ENVIADA`…
+     `FINALIZANDO`/`COMPLETADO`, o `ENVIO_PAUSADO` ante un fallo definitivo;
+   - `reanudar` → usa `{ carga_id, slug }` guardados y solo envía lo pendiente,
+     sin volver a crear el libro;
+   - `olvidar` → `REINICIAR` y borra la carga guardada.
+3. **Verde — hook:** `useCargaLibro({ api })` con `useReducer` + `useRef` para
+   leer la etapa actual y `useMemo` para el controlador. API, hash y `esperar`
+   reales; nada de estado global.
+4. **Persistencia:** `src/carga/almacenCarga.js` guarda solo `{ carga_id, slug }`
+   en `sessionStorage` (`lasvarillas.carga`), sin texto del libro ni clave.
+5. **UI:** `PantallaNuevoLibro.jsx` (formulario, selector `.txt` con `FileReader`,
+   `VistaPreviaArchivo`, botones Iniciar/Reanudar/Olvidar deshabilitados según la
+   etapa) y `BarraProgreso.jsx` (`<progress>` + `aria-live="polite"`). `App.jsx`
+   monta la pantalla tras validar la clave.
+6. **Ajustes de contrato interno:** `ejecutarCarga` acepta `libro` (reanudar sin
+   crear) y `alCrearLibro`; el progreso ahora incluye `parte` y
+   `partesRecibidas` para reconstruir el estado del reducer. El reducer acepta
+   `REINICIAR` antes del estado final. Los tests de T6 siguen verdes.
+7. **Accesibilidad/refactor:** etiquetas `htmlFor`/`id` en todos los campos,
+   `aria-live` en el progreso, `role="alert"` en errores; un test estático
+   comprueba que la pantalla no usa `fetch`, no importa la utilidad de división
+   ni `crypto.subtle`.
+
+### Resultado
+
+`npm --prefix backoffice test` → **69 passed, 0 fail** (901 ms): 58 previos +
+8 de T7 + 3 de la comprobación estática de la pantalla. `npm --prefix backoffice
+run build` → OK (41 módulos, 159.40 kB).
+
+**Artefactos creados/modificados:**
+
+- `backoffice/src/hooks/useCargaLibro.js` (nuevo)
+- `backoffice/src/carga/almacenCarga.js` (nuevo)
+- `backoffice/src/componentes/BarraProgreso.jsx` (nuevo)
+- `backoffice/src/pantallas/PantallaNuevoLibro.jsx` (nuevo)
+- `backoffice/src/App.jsx` (monta la pantalla con el hook)
+- `backoffice/src/carga/ejecutarCarga.js` (`libro`, `alCrearLibro`, progreso con parte/recibidas)
+- `backoffice/src/carga/maquinaCarga.js` (`REINICIAR`)
+- `backoffice/test/useCargaLibro.test.js`, `backoffice/test/pantallaNuevoLibro.test.js` (nuevos)
+- `specs/04-backoffice/tasks.md` (T7 `[x]`, estado T1–T7)
+- `docs/prompts.md` (esta sesión)
+
+No se tocó el backend, `frontend/`, `server.py` ni `CLAUDE.md`; sin
+dependencias nuevas ni secretos.
+
+---
+
+## Sesión 19 — 2026-11-27
+
+### Prompt
+
+> segui
+
+### Trabajo realizado
+
+**T8 — Pantalla "Libros" y navegación (rojo → verde):**
+
+1. **Rojo:** creado `backoffice/test/pantallaLibros.test.js` (7 tests, sin React
+   y con API falsa). Falla por `Cannot find module
+   ../src/libros/maquinaLibros.js`.
+2. **Verde — estado puro:** `src/libros/maquinaLibros.js` con
+   `estadoInicialLibros` y `reductorLibros`:
+   - `CARGANDO`, `LISTA_CARGADA` (→ `listo` o `vacio` si no hay libros),
+     `ERROR`, `SESION_EXPIRADA` (código 401), `ABRIENDO`, `LIBRO_ABIERTO` y
+     `REINICIAR`;
+   - la selección guarda `{ slug, libro, fragmentos, cantidadFragmentos }` sin
+     perder el listado.
+3. **Verde — controlador:** `src/libros/controladorLibros.js` con
+   `crearControladorLibros({ api, despachar, obtenerEstado, alVolverAClave,
+   alAbrirLibro })`:
+   - `cargar()` pide `listarLibros`, distingue vacío de error y llama a
+     `alVolverAClave` ante 401;
+   - `abrir(slug)` pide `obtenerLibro`, cuenta fragmentos y navega;
+   - guarda local `abriendoSlug` además del estado, para que dos clics seguidos
+     antes del re-render no dupliquen la petición (probado con `Promise.all`).
+4. **UI:** `TarjetaLibro.jsx` (título, estado, fecha `es-AR`, slug, autor y
+   botón "Abrir" con `aria-label` y estado "Abriendo…") y
+   `PantallaLibros.jsx` (encabezado con "Nuevo libro" y "Recargar", mensajes
+   `aria-live`, error con "Reintentar", estado vacío explícito, lista de
+   tarjetas).
+5. **Navegación:** `App.jsx` con vistas por estado `libros` ↔ `nuevo` ↔
+   `revision` (esta última con marcador hasta T9), nav `aria-label` y botón
+   "Volver a libros".
+6. **Accesibilidad:** `aria-label` en "Abrir", `aria-current` en la pestaña
+   activa, foco nativo de los botones.
+
+### Resultado
+
+`npm --prefix backoffice test` → **76 passed, 0 fail** (870 ms): 69 previos +
+7 de T8. `npm --prefix backoffice run build` → OK (164.99 kB). Grep de
+seguridad en los módulos nuevos: sin `fetch(`, `localStorage`,
+`dangerouslySetInnerHTML` ni `console.*`.
+
+**Artefactos creados/modificados:**
+
+- `backoffice/src/libros/maquinaLibros.js` (nuevo)
+- `backoffice/src/libros/controladorLibros.js` (nuevo)
+- `backoffice/src/componentes/TarjetaLibro.jsx` (nuevo)
+- `backoffice/src/pantallas/PantallaLibros.jsx` (nuevo)
+- `backoffice/src/App.jsx` (navegación libros ↔ nuevo ↔ revisión)
+- `backoffice/test/pantallaLibros.test.js` (nuevo, 7 tests)
+- `specs/04-backoffice/tasks.md` (T8 `[x]`, estado T1–T8)
+- `docs/prompts.md` (esta sesión)
+
+No se tocó el backend, `frontend/`, `server.py` ni `CLAUDE.md`; sin
+dependencias nuevas ni secretos.
+
+---
+
+## Sesión 20 — 2026-11-30
+
+### Prompt
+
+> comitea y pushea todoo
+
+### Trabajo realizado
+
+**Cierre del rojo pendiente de T9 (lógica):** al revisar el árbol antes del
+commit, `backoffice/test/revision.test.js` fallaba con `ERR_MODULE_NOT_FOUND`
+porque los módulos que importa no existían todavía (76/77 en verde).
+
+1. **Estado puro:** `src/revision/maquinaRevision.js` con
+   `crearEstadoRevision`, `aplicarEventoRevision`, `construirPatch`,
+   `etiquetaRevision` y `parsearValorJson`:
+   - el PATCH incluye solo campos modificados (título, contenido, tags,
+     metadata completa, `tagueo.revisado`), comparados en profundidad;
+   - agregar tag recorta espacios, ignora vacíos y duplicados; quitar tag filtra;
+   - `GUARDADO` reemplaza original y actual con `{fragmento, version}`;
+     `ERROR_GUARDADO` conserva lo editado y expone el mensaje.
+2. **Controlador:** `src/revision/controladorRevision.js` con `editar`,
+   `agregarTag`, `quitarTag`, `cambiarMetadata`, `marcarRevisado` y `guardar`:
+   - `guardar()` devuelve `sin_cambios` sin llamar a la API si el PATCH está
+     vacío, e `ignorado` si ya hay un guardado en curso.
+3. **Sin tocar la UI:** `PantallaRevision.jsx`, `EditorTags.jsx` y
+   `EditorMetadata.jsx` siguen pendientes; T9 queda `[~]` en `tasks.md`.
+
+### Resultado
+
+`npm --prefix backoffice test` → **86 passed, 0 fail** (1.94 s): 76 previos +
+10 de T9. `python -m pytest -q` → **275 passed**.
+
+**Artefactos creados/modificados:**
+
+- `backoffice/src/revision/maquinaRevision.js` (nuevo)
+- `backoffice/src/revision/controladorRevision.js` (nuevo)
+- `specs/04-backoffice/tasks.md` (T9 `[~]`, rojo y lógica marcados)
+- `docs/prompts.md` (esta sesión)
+
+No se tocó el backend, `frontend/`, `server.py` ni `CLAUDE.md`; sin
+dependencias nuevas ni secretos.
+
+
